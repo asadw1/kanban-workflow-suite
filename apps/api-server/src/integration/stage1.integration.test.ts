@@ -11,6 +11,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "@/app";
 import { JoseAccessTokenService } from "@/security/access-token";
+import { RoleCapabilityPolicy } from "@/security/capability-policy";
 import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { AuthService } from "@/services/auth.service";
@@ -85,7 +86,11 @@ describe.skipIf(!databaseUrl)("Stage 1 exit criteria (real PostgreSQL)", () => {
           refreshTtlMs: 86_400_000,
           reuseGraceMs: REUSE_GRACE_MS,
         }),
-        workspaces: new WorkspaceService({ prisma, guard: new WorkspaceAccessService(prisma) }),
+        workspaces: new WorkspaceService({
+          prisma,
+          guard: new WorkspaceAccessService(prisma),
+          policy: new RoleCapabilityPolicy(),
+        }),
       },
     );
 
@@ -271,6 +276,53 @@ describe.skipIf(!databaseUrl)("Stage 1 exit criteria (real PostgreSQL)", () => {
       });
       expect(res.statusCode).toBe(200);
       expect(res.json()).toMatchObject({ id: workspaceId, slug: `it-${run}`, role: "VIEWER" });
+    });
+
+    it("tells each role exactly what it may do in the workspace DTO", async () => {
+      const expectations = [
+        [owner, "OWNER", true, ["ADMIN", "MEMBER", "VIEWER"]],
+        [admin, "ADMIN", true, ["MEMBER", "VIEWER"]],
+        [member, "MEMBER", false, []],
+        [viewer, "VIEWER", false, []],
+      ] as const;
+
+      for (const [account, role, administers, assignable] of expectations) {
+        const res = await app.inject({
+          method: "GET",
+          url: `/workspaces/by-slug/it-${run}`,
+          headers: bearer(account),
+        });
+        const dto = res.json();
+        expect(dto.role).toBe(role);
+        expect(dto.capabilities).toEqual(
+          expect.arrayContaining(["workspace.view", "members.view"]),
+        );
+        expect(dto.capabilities.includes("members.invite"), role).toBe(administers);
+        expect(dto.capabilities.includes("members.changeRole"), role).toBe(administers);
+        expect(dto.assignableRoles, role).toEqual(assignable);
+      }
+    });
+
+    it("never claims a capability the server then refuses", async () => {
+      // The UI trusts the DTO, so a role that is told it may invite must actually succeed in
+      // being authorised, and one that is not told so must be refused (403, not 404: they are
+      // members).
+      const invite = (account: Account) =>
+        app.inject({
+          method: "POST",
+          url: `/workspaces/${workspaceId}/members`,
+          headers: bearer(account),
+          payload: { email: `ghost-${run}@it.example.com`, role: "VIEWER" },
+        });
+      for (const account of [member, viewer]) {
+        expect((await invite(account)).statusCode).toBe(403);
+      }
+      // Authorised admins get past the guard; the unknown email then yields 404 USER_NOT_FOUND.
+      for (const account of [owner, admin]) {
+        const res = await invite(account);
+        expect(res.statusCode).toBe(404);
+        expect(res.json().code).toBe("USER_NOT_FOUND");
+      }
     });
 
     it("gives a non-member the same 404 as an unknown slug", async () => {

@@ -7,7 +7,8 @@
  * removal takes effect immediately even though access tokens live for 15 minutes.
  */
 import type { PrismaClient } from "database";
-import { hasAtLeastRole, type Role } from "shared-types";
+import type { Role } from "shared-types";
+import { hasAtLeastRole } from "@/security/rbac";
 import { AppError } from "@/errors/app-error";
 
 /** Subset of Prisma the guard needs. */

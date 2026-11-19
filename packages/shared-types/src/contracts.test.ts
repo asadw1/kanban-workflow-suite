@@ -6,11 +6,13 @@
 import { describe, expect, it } from "vitest";
 import {
   ChangeMemberRoleRequestSchema,
+  CapabilitySchema,
   CreateWorkspaceRequestSchema,
   InviteMemberRequestSchema,
   LoginRequestSchema,
   RegisterRequestSchema,
   RESERVED_WORKSPACE_SLUGS,
+  WorkspaceDtoSchema,
   WorkspaceSlugSchema,
 } from "./index";
 
@@ -79,5 +81,48 @@ describe("workspace contracts", () => {
       false,
     );
     expect(ChangeMemberRoleRequestSchema.safeParse({ role: "OWNER" }).success).toBe(false);
+  });
+});
+
+describe("workspace DTO permissions", () => {
+  const dto = {
+    id: "w1",
+    name: "Acme",
+    slug: "acme",
+    role: "ADMIN",
+    capabilities: ["workspace.view", "members.invite"],
+    assignableRoles: ["MEMBER", "VIEWER"],
+  };
+
+  it("accepts the capabilities and assignable roles the API computes", () => {
+    expect(WorkspaceDtoSchema.parse(dto)).toEqual(dto);
+  });
+
+  it("requires both fields, so the UI never has to guess a default", () => {
+    const { capabilities: _capabilities, ...withoutCapabilities } = dto;
+    const { assignableRoles: _assignable, ...withoutAssignable } = dto;
+    expect(WorkspaceDtoSchema.safeParse(withoutCapabilities).success).toBe(false);
+    expect(WorkspaceDtoSchema.safeParse(withoutAssignable).success).toBe(false);
+  });
+
+  it("rejects a capability name the contract does not define", () => {
+    expect(
+      WorkspaceDtoSchema.safeParse({ ...dto, capabilities: ["workspace.delete"] }).success,
+    ).toBe(false);
+  });
+
+  it("never lets OWNER appear as an assignable role", () => {
+    expect(WorkspaceDtoSchema.safeParse({ ...dto, assignableRoles: ["OWNER"] }).success).toBe(
+      false,
+    );
+  });
+
+  it("names the guarded actions in one place", () => {
+    expect(CapabilitySchema.options).toEqual([
+      "workspace.view",
+      "members.view",
+      "members.invite",
+      "members.changeRole",
+    ]);
   });
 });

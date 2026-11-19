@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { EmailSchema } from "./auth";
+import { CapabilitySchema } from "./permissions";
 
 /**
  * Workspace roles, ordered from most to least privileged.
@@ -101,12 +102,22 @@ export const CreateWorkspaceRequestSchema = z.object({
 /** Create-workspace request body, inferred from {@link CreateWorkspaceRequestSchema}. */
 export type CreateWorkspaceRequest = z.infer<typeof CreateWorkspaceRequestSchema>;
 
-/** Workspace as exposed to clients, including the requesting user's role in it. */
+/**
+ * Workspace as exposed to clients, including what the requesting user may do in it.
+ *
+ * `capabilities` and `assignableRoles` are computed by the API from the caller's role, so the UI
+ * shows exactly the controls the server will honour without holding a copy of the rules. They are
+ * a display hint only; the API re-checks the role on every request.
+ */
 export const WorkspaceDtoSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
   role: RoleSchema,
+  /** Guarded actions the caller holds in this workspace. */
+  capabilities: z.array(CapabilitySchema),
+  /** Roles the caller may grant to members and may modify on members. Empty for non-admins. */
+  assignableRoles: z.array(AssignableRoleSchema),
 });
 
 /** Workspace shape, inferred from {@link WorkspaceDtoSchema}. */

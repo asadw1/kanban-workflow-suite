@@ -17,8 +17,8 @@ import type {
   WorkspaceDto,
   WorkspaceMemberDto,
 } from "shared-types";
-import { CAPABILITY_MINIMUM_ROLE } from "shared-types";
 import { AppError } from "@/errors/app-error";
+import type { CapabilityPolicy } from "@/security/capability-policy";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
 /** Subset of Prisma the service needs. */
@@ -31,10 +31,9 @@ export type WorkspacePrisma = Pick<
 export interface WorkspaceServiceDeps {
   prisma: WorkspacePrisma;
   guard: WorkspaceRoleGuard;
+  /** Source of truth for what each role may do; also reported to clients in the DTO. */
+  policy: CapabilityPolicy;
 }
-
-/** Roles an ADMIN (as opposed to the OWNER) may grant or modify. */
-const ADMIN_MANAGEABLE: readonly Role[] = ["MEMBER", "VIEWER"];
 
 /** True for Prisma unique-constraint violations. */
 function isUniqueViolation(error: unknown): boolean {
@@ -58,7 +57,7 @@ function toPage<T extends { id: string }, R>(
 
 /** Workspace and membership use cases. */
 export class WorkspaceService {
-  /** @param deps - Injected client and RBAC guard. */
+  /** @param deps - Injected client, RBAC guard and capability policy. */
   constructor(private readonly deps: WorkspaceServiceDeps) {}
 
   /**
@@ -90,7 +89,7 @@ export class WorkspaceService {
             workspaceId: workspace.id,
           },
         });
-        return { id: workspace.id, name: workspace.name, slug: workspace.slug, role: "OWNER" };
+        return this.toWorkspaceDto(workspace, "OWNER");
       });
     } catch (error) {
       // The unique index is the arbiter, so two simultaneous requests cannot both win.
@@ -117,12 +116,7 @@ export class WorkspaceService {
       take: page.limit + 1,
       ...(page.cursor && { cursor: { id: page.cursor }, skip: 1 }),
     });
-    return toPage(rows, page.limit, (row) => ({
-      id: row.workspace.id,
-      name: row.workspace.name,
-      slug: row.workspace.slug,
-      role: row.role,
-    }));
+    return toPage(rows, page.limit, (row) => this.toWorkspaceDto(row.workspace, row.role));
   }
 
   /**
@@ -137,11 +131,11 @@ export class WorkspaceService {
     const role = await this.deps.guard.requireRole(
       userId,
       workspaceId,
-      CAPABILITY_MINIMUM_ROLE["workspace.view"],
+      this.deps.policy.minimumRole("workspace.view"),
     );
     const workspace = await this.deps.prisma.workspace.findUnique({ where: { id: workspaceId } });
     if (!workspace) throw new AppError(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
-    return { id: workspace.id, name: workspace.name, slug: workspace.slug, role };
+    return this.toWorkspaceDto(workspace, role);
   }
 
   /**
@@ -161,9 +155,9 @@ export class WorkspaceService {
     const role = await this.deps.guard.requireRole(
       userId,
       workspace.id,
-      CAPABILITY_MINIMUM_ROLE["workspace.view"],
+      this.deps.policy.minimumRole("workspace.view"),
     );
-    return { id: workspace.id, name: workspace.name, slug: workspace.slug, role };
+    return this.toWorkspaceDto(workspace, role);
   }
 
   /**
@@ -180,7 +174,11 @@ export class WorkspaceService {
     workspaceId: string,
     page: PaginationQuery,
   ): Promise<Page<WorkspaceMemberDto>> {
-    await this.deps.guard.requireRole(userId, workspaceId, CAPABILITY_MINIMUM_ROLE["members.view"]);
+    await this.deps.guard.requireRole(
+      userId,
+      workspaceId,
+      this.deps.policy.minimumRole("members.view"),
+    );
     const rows = await this.deps.prisma.workspaceMember.findMany({
       where: { workspaceId },
       include: { user: true },
@@ -220,7 +218,7 @@ export class WorkspaceService {
     const actorRole = await this.deps.guard.requireRole(
       actorId,
       workspaceId,
-      CAPABILITY_MINIMUM_ROLE["members.invite"],
+      this.deps.policy.minimumRole("members.invite"),
     );
     this.assertMayAssign(actorRole, input.role);
 
@@ -278,7 +276,7 @@ export class WorkspaceService {
     const actorRole = await this.deps.guard.requireRole(
       actorId,
       workspaceId,
-      CAPABILITY_MINIMUM_ROLE["members.changeRole"],
+      this.deps.policy.minimumRole("members.changeRole"),
     );
     return this.deps.prisma.$transaction(async (tx) => {
       const target = await tx.workspaceMember.findFirst({
@@ -290,7 +288,10 @@ export class WorkspaceService {
       if (target.role === "OWNER") {
         throw new AppError(403, "FORBIDDEN", "The owner role cannot be changed.");
       }
-      if (actorRole === "ADMIN" && !ADMIN_MANAGEABLE.includes(target.role)) {
+      // You may only modify members whose current role you are allowed to hand out. For an
+      // ADMIN that excludes other admins; the policy is the single source of that rule.
+      const manageable: readonly Role[] = this.deps.policy.assignableRoles(actorRole);
+      if (!manageable.includes(target.role)) {
         throw new AppError(403, "FORBIDDEN", "Only the owner can change an admin.");
       }
       this.assertMayAssign(actorRole, input.role);
@@ -313,11 +314,26 @@ export class WorkspaceService {
     });
   }
 
-  /** Enforces that an ADMIN cannot grant ADMIN; only the OWNER can. */
+  /** Enforces that the actor may hand out the role (an ADMIN cannot grant ADMIN). */
   private assertMayAssign(actorRole: Role, assigned: AssignableRole): void {
-    if (actorRole === "ADMIN" && !ADMIN_MANAGEABLE.includes(assigned)) {
+    if (!this.deps.policy.assignableRoles(actorRole).includes(assigned)) {
       throw new AppError(403, "FORBIDDEN", "Only the owner can grant the admin role.");
     }
+  }
+
+  /** Builds the workspace DTO, attaching what the caller may do from the policy. */
+  private toWorkspaceDto(
+    workspace: { id: string; name: string; slug: string },
+    role: Role,
+  ): WorkspaceDto {
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      slug: workspace.slug,
+      role,
+      capabilities: this.deps.policy.capabilitiesFor(role),
+      assignableRoles: this.deps.policy.assignableRoles(role),
+    };
   }
 
   private toMemberDto(

@@ -1,59 +1,33 @@
 /**
  * @file permissions.ts
- * @description The role hierarchy and the capability map, shared by the API and the web app.
- * The API enforces a capability by requiring its minimum role; the web app uses the same map to
- * decide which controls and commands to show. Sharing one table means the UI cannot offer an
- * action the server will refuse because the two tables drifted apart.
+ * @description The names of the capabilities the API reports to clients. This module is only a
+ * vocabulary: it says which strings may appear in `WorkspaceDto.capabilities`, so the API and the
+ * web app agree on them.
  *
- * Security note: the UI use is cosmetic. Hiding a control is never authorization; the server
- * re-checks the caller's role against the database on every request.
+ * It deliberately holds no rules. Which role holds which capability, and which roles a caller may
+ * assign, are decided by the API (`CapabilityPolicy`) and delivered to the client inside the
+ * workspace DTO. The client only ever reads the answer; it cannot disagree with the server,
+ * because it does not carry a copy of the rules.
+ *
+ * Security note: the capability list is for showing and hiding controls. The API re-checks the
+ * caller's role from the database on every request, so editing the client changes nothing.
  */
-import type { Role } from "./workspace";
-
-/** Privilege rank per role; a higher number can do everything a lower one can. */
-const ROLE_RANK: Readonly<Record<Role, number>> = {
-  VIEWER: 0,
-  MEMBER: 1,
-  ADMIN: 2,
-  OWNER: 3,
-};
+import { z } from "zod";
 
 /**
- * Compares two roles in the hierarchy `OWNER > ADMIN > MEMBER > VIEWER`.
- *
- * @param actual - The role the caller holds.
- * @param minimum - The least privileged role allowed to proceed.
- * @returns True when `actual` is at least as privileged as `minimum`.
+ * Guarded actions a client may be told it holds. Add a name here when a new guarded action is
+ * introduced, then give it a minimum role in the API policy in the same change.
  */
-export function hasAtLeastRole(actual: Role, minimum: Role): boolean {
-  return ROLE_RANK[actual] >= ROLE_RANK[minimum];
-}
-
-/**
- * The least privileged role that holds each capability. Add a row when a new guarded action is
- * introduced and reference it from the server guard in the same change.
- */
-export const CAPABILITY_MINIMUM_ROLE = {
+export const CapabilitySchema = z.enum([
   /** Open a workspace the caller belongs to. */
-  "workspace.view": "VIEWER",
+  "workspace.view",
   /** See who belongs to a workspace. */
-  "members.view": "VIEWER",
-  /** Add a member to a workspace. Which roles an ADMIN may grant is a separate server rule. */
-  "members.invite": "ADMIN",
-  /** Change a member's role. Which targets an ADMIN may change is a separate server rule. */
-  "members.changeRole": "ADMIN",
-} as const satisfies Record<string, Role>;
+  "members.view",
+  /** Add a member to a workspace. */
+  "members.invite",
+  /** Change a member's role. */
+  "members.changeRole",
+]);
 
-/** Name of a guarded action. */
-export type Capability = keyof typeof CAPABILITY_MINIMUM_ROLE;
-
-/**
- * Whether a role holds a capability.
- *
- * @param role - The caller's role in the workspace.
- * @param capability - The action to check.
- * @returns True when the role is at least the capability's minimum role.
- */
-export function can(role: Role, capability: Capability): boolean {
-  return hasAtLeastRole(role, CAPABILITY_MINIMUM_ROLE[capability]);
-}
+/** Name of a guarded action, inferred from {@link CapabilitySchema}. */
+export type Capability = z.infer<typeof CapabilitySchema>;

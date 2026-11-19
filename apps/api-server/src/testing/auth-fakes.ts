@@ -3,6 +3,7 @@
  * @description Test doubles for the auth collaborators of the app factory. Shared by app and
  * controller tests so each does not re-declare them. Excluded from coverage (test support).
  */
+import type { WorkspaceDto } from "shared-types";
 import { vi } from "vitest";
 import type { AuthUseCases } from "@/controllers/auth.controller";
 import type { WorkspaceUseCases } from "@/controllers/workspace.controller";
@@ -31,7 +32,14 @@ export function createFakeAuth() {
 
 /** Workspace use cases whose every method is a spy returning plausible data. */
 export function createFakeWorkspaces() {
-  const workspace = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" } as const;
+  const workspace: WorkspaceDto = {
+    id: "w1",
+    name: "Acme",
+    slug: "acme",
+    role: "OWNER",
+    capabilities: ["workspace.view", "members.view", "members.invite", "members.changeRole"],
+    assignableRoles: ["ADMIN", "MEMBER", "VIEWER"],
+  };
   const member = {
     id: "m1",
     userId: "user_1",

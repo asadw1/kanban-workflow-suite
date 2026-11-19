@@ -5,8 +5,9 @@
  */
 import { Prisma } from "database";
 import { describe, expect, it, vi } from "vitest";
-import type { Role } from "shared-types";
+import type { Capability, Role } from "shared-types";
 import { AppError } from "@/errors/app-error";
+import { RoleCapabilityPolicy, type CapabilityPolicy } from "@/security/capability-policy";
 import { WorkspaceService, type WorkspacePrisma } from "@/services/workspace.service";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
@@ -14,10 +15,22 @@ const uniqueViolation = () =>
   new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "test" });
 
 const page = { limit: 2 };
+
+/** What the real policy reports, spelled out so a wrong DTO fails loudly. */
+const ALL_CAPABILITIES: Capability[] = [
+  "workspace.view",
+  "members.view",
+  "members.invite",
+  "members.changeRole",
+];
+const READ_ONLY: Capability[] = ["workspace.view", "members.view"];
 const bob = { id: "u_bob", name: "Bob", email: "bob@example.com", avatarUrl: null };
 
 /** Builds a service whose guard resolves to `role` (or rejects like a non-member). */
-function setup(role: Role | "outsider" = "OWNER") {
+function setup(
+  role: Role | "outsider" = "OWNER",
+  policy: CapabilityPolicy = new RoleCapabilityPolicy(),
+) {
   const db = {
     workspace: { create: vi.fn(), findUnique: vi.fn() },
     workspaceMember: {
@@ -38,7 +51,7 @@ function setup(role: Role | "outsider" = "OWNER") {
       return role;
     }),
   };
-  const service = new WorkspaceService({ prisma: db as unknown as WorkspacePrisma, guard });
+  const service = new WorkspaceService({ prisma: db as unknown as WorkspacePrisma, guard, policy });
   return { service, db, guard };
 }
 
@@ -47,7 +60,14 @@ describe("create", () => {
     const { service, db } = setup();
     db.workspace.create.mockResolvedValue({ id: "w1", name: "Acme", slug: "acme" });
     const result = await service.create("u1", { name: "Acme", slug: "acme" });
-    expect(result).toEqual({ id: "w1", name: "Acme", slug: "acme", role: "OWNER" });
+    expect(result).toEqual({
+      id: "w1",
+      name: "Acme",
+      slug: "acme",
+      role: "OWNER",
+      capabilities: ALL_CAPABILITIES,
+      assignableRoles: ["ADMIN", "MEMBER", "VIEWER"],
+    });
     expect(db.workspace.create).toHaveBeenCalledWith({
       data: { name: "Acme", slug: "acme", members: { create: { userId: "u1", role: "OWNER" } } },
     });
@@ -92,7 +112,14 @@ describe("listForUser", () => {
       expect.objectContaining({ where: { userId: "u1" }, take: 3 }),
     );
     expect(result.items).toHaveLength(2);
-    expect(result.items[0]).toEqual({ id: "w1", name: "W1", slug: "w-1", role: "MEMBER" });
+    expect(result.items[0]).toEqual({
+      id: "w1",
+      name: "W1",
+      slug: "w-1",
+      role: "MEMBER",
+      capabilities: READ_ONLY,
+      assignableRoles: [],
+    });
     expect(result.nextCursor).toBe("m2");
   });
 
@@ -122,6 +149,8 @@ describe("get", () => {
       name: "Acme",
       slug: "acme",
       role: "MEMBER",
+      capabilities: READ_ONLY,
+      assignableRoles: [],
     });
   });
 
@@ -147,6 +176,8 @@ describe("getBySlug", () => {
       name: "Acme",
       slug: "acme",
       role: "ADMIN",
+      capabilities: ALL_CAPABILITIES,
+      assignableRoles: ["MEMBER", "VIEWER"],
     });
     expect(db.workspace.findUnique).toHaveBeenCalledWith({ where: { slug: "acme" } });
     expect(guard.requireRole).toHaveBeenCalledWith("u1", "w1", "VIEWER");
@@ -340,5 +371,38 @@ describe("changeMemberRole", () => {
       service.changeMemberRole("u1", "w1", "m2", { role: "VIEWER" }),
     ).rejects.toMatchObject({ statusCode: 404 });
     expect(db.workspaceMember.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("injected capability policy", () => {
+  /** A policy that returns recognisable values, to prove the service defers to it. */
+  const stubPolicy: CapabilityPolicy = {
+    minimumRole: () => "OWNER",
+    capabilitiesFor: () => ["members.view"],
+    assignableRoles: () => ["VIEWER"],
+  };
+
+  it("reports the policy's answers in the DTO", async () => {
+    const { service, db } = setup("MEMBER", stubPolicy);
+    db.workspace.findUnique.mockResolvedValue({ id: "w1", name: "Acme", slug: "acme" });
+    const dto = await service.get("u1", "w1");
+    expect(dto.capabilities).toEqual(["members.view"]);
+    expect(dto.assignableRoles).toEqual(["VIEWER"]);
+  });
+
+  it("requires the policy's minimum role, not a hard-coded one", async () => {
+    const { service, db, guard } = setup("OWNER", stubPolicy);
+    db.workspace.findUnique.mockResolvedValue({ id: "w1", name: "Acme", slug: "acme" });
+    await service.get("u1", "w1");
+    expect(guard.requireRole).toHaveBeenCalledWith("u1", "w1", "OWNER");
+  });
+
+  it("lets the policy decide which roles may be granted", async () => {
+    // The stub only allows VIEWER, so even an OWNER actor cannot invite a MEMBER.
+    const { service, db } = setup("OWNER", stubPolicy);
+    db.user.findUnique.mockResolvedValue(bob);
+    await expect(
+      service.inviteMember("u1", "w1", { email: bob.email, role: "MEMBER" }),
+    ).rejects.toMatchObject({ statusCode: 403 });
   });
 });

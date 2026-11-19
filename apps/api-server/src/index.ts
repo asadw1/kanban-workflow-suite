@@ -10,6 +10,7 @@ import { loadEnv } from "@/config/env";
 import { createRedisClient } from "@/infrastructure/redis-client";
 import { RedisReadinessCheck } from "@/infrastructure/redis-readiness-check";
 import { JoseAccessTokenService } from "@/security/access-token";
+import { RoleCapabilityPolicy } from "@/security/capability-policy";
 import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { AuthService } from "@/services/auth.service";
 import { PrismaReadinessCheck } from "@/services/prisma-readiness-check";
@@ -32,7 +33,11 @@ const auth = new AuthService({
   refreshTtlMs: env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
   reuseGraceMs: env.REFRESH_REUSE_GRACE_SECONDS * 1000,
 });
-const workspaces = new WorkspaceService({ prisma, guard: new WorkspaceAccessService(prisma) });
+const workspaces = new WorkspaceService({
+  prisma,
+  guard: new WorkspaceAccessService(prisma),
+  policy: new RoleCapabilityPolicy(),
+});
 const app = await buildApp(env, {
   readiness: new ReadinessService([
     new PrismaReadinessCheck(prisma),
