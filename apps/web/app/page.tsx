@@ -1,14 +1,20 @@
 /**
  * @file page.tsx
- * @description Placeholder landing route so the app builds; replaced by the auth redirect
- * and dashboard shell in later Stage 1 roadmap items.
+ * @description The `/` route. Thin by rule: it guards the screen behind sign-in and renders the
+ * redirect behaviour from `components/workspace`.
  */
+import { AuthGate } from "@/components/auth/auth-gate";
+import { HomeRedirect } from "@/components/workspace/home-redirect";
 
 /**
- * Temporary home page.
+ * Home page: signed-out visitors are sent to sign-in, signed-in users to a workspace.
  *
- * @returns A static placeholder heading.
+ * @returns The guarded redirect screen.
  */
 export default function HomePage() {
-  return <main className="p-8 text-xl font-semibold">Kanban Suite</main>;
+  return (
+    <AuthGate>
+      <HomeRedirect />
+    </AuthGate>
+  );
 }
