@@ -165,7 +165,7 @@ These apply to all items below and are part of each stage's definition of done:
 - [x] Notifications: `Notifier` service, `useNotifier` hook and the global toaster
 - [x] Routing foundation: route registry, `useNavigation` adapter and the open-redirect guard
 - [x] Accessibility enforcement: `jsx-a11y` lint and axe-core checks in component tests
-- [ ] Reserve route-conflicting workspace slugs (`login`, `register`, `workspaces`, and so on) in the shared slug schema, or move workspace pages under a prefix
+- [x] Reserve route-conflicting workspace slugs (`login`, `register`, `workspaces`, and so on) in the shared slug schema, guarded by a web test that fails when a new top-level route is not reserved
 - [ ] Concrete services extending `DataService`: `AuthApi`, `WorkspaceApi`, `MemberApi`, with their hooks
 - [ ] Build `(auth)` routes: login, register (the invite route waits for pending invites and the email queue in Stage 5)
 - [ ] `AuthGate` that redirects unauthenticated users to `/login?next=`

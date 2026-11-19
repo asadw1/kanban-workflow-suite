@@ -27,14 +27,70 @@ export const AssignableRoleSchema = RoleSchema.exclude(["OWNER"]);
 export type AssignableRole = z.infer<typeof AssignableRoleSchema>;
 
 /**
- * URL-safe workspace slug: lowercase alphanumerics separated by single hyphens.
- * Globally unique (`Workspace.slug`), so uniqueness is enforced by the database, not here.
+ * Slugs that can never name a workspace because they are, or may become, top-level URL
+ * segments of the web app. Workspace pages live at `/{slug}`, so a workspace called `login`
+ * would shadow the sign-in page (or be unreachable behind it).
+ *
+ * Invariant: every top-level route folder and every first path segment in the web route
+ * registry must appear here. `apps/web` has a test that fails when one is missing. Add the
+ * segment here in the same change that adds the route. The list also holds common
+ * product-surface names so they stay available for future pages without a breaking rename.
+ */
+export const RESERVED_WORKSPACE_SLUGS: readonly string[] = [
+  // Current top-level routes.
+  "api",
+  "login",
+  "register",
+  "workspaces",
+  // Planned or likely top-level routes and system names.
+  "account",
+  "admin",
+  "app",
+  "auth",
+  "billing",
+  "dashboard",
+  "docs",
+  "forgot-password",
+  "health",
+  "help",
+  "invite",
+  "invites",
+  "logout",
+  "new",
+  "privacy",
+  "profile",
+  "reset-password",
+  "settings",
+  "sign-in",
+  "sign-up",
+  "signin",
+  "signup",
+  "static",
+  "status",
+  "support",
+  "terms",
+  "verify",
+  "www",
+];
+
+const RESERVED_SLUG_SET: ReadonlySet<string> = new Set(RESERVED_WORKSPACE_SLUGS);
+
+/**
+ * URL-safe workspace slug: lowercase alphanumerics separated by single hyphens, and not one of
+ * the {@link RESERVED_WORKSPACE_SLUGS}. Globally unique (`Workspace.slug`), so uniqueness is
+ * enforced by the database, not here.
+ *
+ * The reserved check lives in the shared schema so the API (create and lookup) and the web
+ * form reject the same values with the same message.
  */
 export const WorkspaceSlugSchema = z
   .string()
   .min(3)
   .max(48)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens");
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and single hyphens")
+  .refine((slug) => !RESERVED_SLUG_SET.has(slug), {
+    message: "This name is reserved. Choose another.",
+  });
 
 /** Request body for `POST /workspaces`. The caller becomes the `OWNER`. */
 export const CreateWorkspaceRequestSchema = z.object({

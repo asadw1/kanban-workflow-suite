@@ -3,6 +3,9 @@
  * @description Tests the route registry: static paths, encoded dynamic segments and the
  * redirect-safe login URL builder.
  */
+import { readdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { RESERVED_WORKSPACE_SLUGS } from "shared-types";
 import { describe, expect, it } from "vitest";
 import { NEXT_PARAM, loginUrl, routes } from "@/shared/services/routes";
 
@@ -40,5 +43,37 @@ describe("loginUrl", () => {
     expect(loginUrl("/")).toBe("/login");
     expect(loginUrl("https://evil.example")).toBe("/login");
     expect(loginUrl("//evil.example")).toBe("/login");
+  });
+});
+
+describe("reserved workspace slugs", () => {
+  // Workspace pages live at `/{slug}`, so every top-level URL segment must be unusable as a
+  // slug or a workspace could shadow a real page. These tests fail when a route is added
+  // without updating RESERVED_WORKSPACE_SLUGS in shared-types.
+  const firstSegment = (path: string): string => path.split("/")[1] ?? "";
+
+  it("reserves the first segment of every static route", () => {
+    const staticPaths: string[] = [];
+    for (const value of Object.values(routes)) {
+      if (typeof value === "string" && value !== routes.home) staticPaths.push(value);
+    }
+    expect(staticPaths.length).toBeGreaterThan(0);
+    for (const path of staticPaths) {
+      expect(RESERVED_WORKSPACE_SLUGS, path).toContain(firstSegment(path));
+    }
+  });
+
+  it("reserves every top-level folder under app/", () => {
+    // Vitest runs with the package root (`apps/web`) as the working directory.
+    const appDir = resolve(process.cwd(), "app");
+    const folders = readdirSync(appDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      // Route groups `(x)`, dynamic `[x]` and private `_x` folders add no static URL segment.
+      .filter((name) => !/^[([_]/.test(name));
+    expect(folders).toContain("api");
+    for (const folder of folders) {
+      expect(RESERVED_WORKSPACE_SLUGS, folder).toContain(folder);
+    }
   });
 });

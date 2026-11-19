@@ -10,6 +10,8 @@ import {
   InviteMemberRequestSchema,
   LoginRequestSchema,
   RegisterRequestSchema,
+  RESERVED_WORKSPACE_SLUGS,
+  WorkspaceSlugSchema,
 } from "./index";
 
 describe("auth contracts", () => {
@@ -45,6 +47,30 @@ describe("workspace contracts", () => {
     expect(ok("-acme")).toBe(false);
     expect(ok("acme--corp")).toBe(false);
     expect(ok("ab")).toBe(false);
+  });
+
+  it("rejects every reserved slug with a clear message", () => {
+    for (const slug of RESERVED_WORKSPACE_SLUGS) {
+      const result = CreateWorkspaceRequestSchema.safeParse({ name: "W", slug });
+      expect(result.success, slug).toBe(false);
+      if (!result.success) expect(result.error.issues[0]?.message).toMatch(/reserved/);
+    }
+  });
+
+  it("keeps reserved slugs valid in format, so only the reserved rule rejects them", () => {
+    // Guards against a reserved entry that the format rule already blocks (dead weight) or
+    // that is too short to ever match (a silent gap).
+    for (const slug of RESERVED_WORKSPACE_SLUGS) {
+      expect(slug, slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      expect(slug.length, slug).toBeGreaterThanOrEqual(3);
+    }
+    expect(new Set(RESERVED_WORKSPACE_SLUGS).size).toBe(RESERVED_WORKSPACE_SLUGS.length);
+  });
+
+  it("allows slugs that merely contain or extend a reserved word", () => {
+    expect(WorkspaceSlugSchema.safeParse("login-team").success).toBe(true);
+    expect(WorkspaceSlugSchema.safeParse("my-settings").success).toBe(true);
+    expect(WorkspaceSlugSchema.safeParse("apis").success).toBe(true);
   });
 
   it("defaults invited members to MEMBER and refuses OWNER", () => {
