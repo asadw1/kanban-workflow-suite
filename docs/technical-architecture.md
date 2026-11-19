@@ -377,8 +377,41 @@ Authorization is enforced in the service layer so it applies equally to REST, We
 - TLS everywhere; secure, same-site cookies if cookies are used.
 - Secrets come from the environment or a secrets manager, never from the repository.
 - CORS allows configured origins only.
-- Rate limiting on authentication, REST writes, and socket events.
+- Rate limiting on authentication, authenticated REST routes, and socket events. The REST limits are enforced with `@fastify/rate-limit` over Redis, so they hold across API instances (see [9.5.1](#951-rest-rate-limiting)). Socket event limits arrive with the gateway in Stage 3.
 - Outbound webhook calls validate destinations and block private and link-local address ranges to prevent server-side request forgery.
+
+#### 9.5.1 REST rate limiting
+
+Counters live in Redis (fixed window, one atomic Lua script per hit), never in process memory, so any number of stateless API instances share one budget. Budgets are declared in one policy module and can be tuned without touching the enforcement code.
+
+| Surface                                  | Key         | Default budget |
+| ---------------------------------------- | ----------- | -------------- |
+| `POST /auth/login`                       | client IP   | 10 per minute  |
+| `POST /auth/register`                    | client IP   | 5 per minute   |
+| `POST /auth/refresh`                     | client IP   | 30 per minute  |
+| All authenticated routes (shared budget) | user id     | 300 per minute |
+| Health probes                            | not limited | n/a            |
+
+A throttled request is answered `429` with the standard `{ message, code: "RATE_LIMITED", details }` body and a `Retry-After` header. Credential endpoints are limited in `onRequest`, before the body is parsed or a password is hashed. Authenticated routes are limited after authentication, so a `401` never spends a user's budget.
+
+```mermaid
+flowchart LR
+    Req[Request] --> Route{Route type}
+    Route -->|Health| Serve[Handle]
+    Route -->|Credential endpoint| IP[Count by client IP]
+    Route -->|Authenticated route| Auth[Verify token]
+    Auth -->|Invalid| R401[401]
+    Auth -->|Valid| User[Count by user id]
+    IP --> Redis[(Redis)]
+    User --> Redis
+    Redis -->|Within budget| Serve
+    Redis -->|Exceeded| R429[429 with Retry-After]
+    Redis -.->|Unreachable| Serve
+```
+
+**Failure policy: fail open.** If Redis is unreachable the limiter lets requests through instead of rejecting them. Redis is a supporting store, and failing closed would turn a Redis outage into a total sign-in outage for every user. The trade-off is that brute-force protection is briefly absent during an outage. It is contained because the Redis client does not queue commands while disconnected (no request hangs), the Redis readiness probe reports the outage so orchestrators and alerts see it, and the client logs every connection error.
+
+Per-IP limits depend on the real client address. Behind a load balancer set `TRUST_PROXY=true` so `X-Forwarded-For` is honoured; leaving it on without a proxy would let clients spoof their address, so it defaults to off (ADR-011).
 
 ### 9.6 Audit
 
@@ -473,19 +506,19 @@ Required automated tests include: a negative test for every role/endpoint pair i
 
 ## 15. Architecture Decision Records
 
-| ID      | Decision                                                                                               | Rationale                                                                                                                                                                                     | Consequence                                                                                                               |
-| ------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| ADR-001 | Monorepo with Turborepo and pnpm                                                                       | Shared types, atomic cross-package changes, cached builds                                                                                                                                     | Requires disciplined package boundaries                                                                                   |
-| ADR-002 | Separate API server instead of Next.js route handlers for core logic                                   | The long-lived WebSocket gateway and workers cannot run on serverless route handlers                                                                                                          | The Next.js `app/api` layer is limited to a thin backend-for-frontend role                                                |
-| ADR-003 | Lexorank fractional ordering                                                                           | Single-row writes for moves and no mass re-indexing                                                                                                                                           | Needs rebalancing logic and midpoint utilities                                                                            |
-| ADR-004 | Socket.io with Redis adapter                                                                           | Rooms, reconnection, and fallback transports built in; horizontal scaling                                                                                                                     | Adds Redis as a runtime dependency for the gateway                                                                        |
-| ADR-005 | BullMQ for asynchronous work                                                                           | Durable retries and scheduling on infrastructure already in use                                                                                                                               | Redis durability becomes operationally important                                                                          |
-| ADR-006 | TanStack Query for server state, Zustand for UI state only                                             | Clear ownership of data; avoids duplicated caches                                                                                                                                             | Contributors must respect the boundary                                                                                    |
-| ADR-007 | Zod schemas as the source of types                                                                     | One definition for runtime validation and static types                                                                                                                                        | Schemas are part of the public contract and need review                                                                   |
-| ADR-008 | PostgreSQL as the sole system of record                                                                | Strong consistency and transactions for audit integrity                                                                                                                                       | Redis state must always be reconstructible                                                                                |
-| ADR-009 | Fastify for the API service                                                                            | Schema-oriented request lifecycle, built-in structured logging with request ids, `inject()` for fast integration tests, and good throughput; Socket.io attaches to its underlying HTTP server | Smaller middleware ecosystem than Express; contributors must use Fastify hooks and plugins rather than Express middleware |
-| ADR-010 | Vitest as the unit and integration test runner                                                         | Native ESM and TypeScript, fast watch mode, one runner across all workspaces                                                                                                                  | Playwright remains separate for end-to-end tests                                                                          |
-| ADR-011 | 15-minute JWT access tokens with rotating, hashed, family-revoked refresh tokens in an httpOnly cookie | Short exposure window without per-request token lookups, stolen refresh tokens are detected through reuse, and scripts in the page cannot read the refresh token                              | Access tokens cannot be revoked before expiry; refresh needs a database write; login rate limiting is still to be added   |
+| ID      | Decision                                                                                               | Rationale                                                                                                                                                                                     | Consequence                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| ADR-001 | Monorepo with Turborepo and pnpm                                                                       | Shared types, atomic cross-package changes, cached builds                                                                                                                                     | Requires disciplined package boundaries                                                                                                  |
+| ADR-002 | Separate API server instead of Next.js route handlers for core logic                                   | The long-lived WebSocket gateway and workers cannot run on serverless route handlers                                                                                                          | The Next.js `app/api` layer is limited to a thin backend-for-frontend role                                                               |
+| ADR-003 | Lexorank fractional ordering                                                                           | Single-row writes for moves and no mass re-indexing                                                                                                                                           | Needs rebalancing logic and midpoint utilities                                                                                           |
+| ADR-004 | Socket.io with Redis adapter                                                                           | Rooms, reconnection, and fallback transports built in; horizontal scaling                                                                                                                     | Adds Redis as a runtime dependency for the gateway                                                                                       |
+| ADR-005 | BullMQ for asynchronous work                                                                           | Durable retries and scheduling on infrastructure already in use                                                                                                                               | Redis durability becomes operationally important                                                                                         |
+| ADR-006 | TanStack Query for server state, Zustand for UI state only                                             | Clear ownership of data; avoids duplicated caches                                                                                                                                             | Contributors must respect the boundary                                                                                                   |
+| ADR-007 | Zod schemas as the source of types                                                                     | One definition for runtime validation and static types                                                                                                                                        | Schemas are part of the public contract and need review                                                                                  |
+| ADR-008 | PostgreSQL as the sole system of record                                                                | Strong consistency and transactions for audit integrity                                                                                                                                       | Redis state must always be reconstructible                                                                                               |
+| ADR-009 | Fastify for the API service                                                                            | Schema-oriented request lifecycle, built-in structured logging with request ids, `inject()` for fast integration tests, and good throughput; Socket.io attaches to its underlying HTTP server | Smaller middleware ecosystem than Express; contributors must use Fastify hooks and plugins rather than Express middleware                |
+| ADR-010 | Vitest as the unit and integration test runner                                                         | Native ESM and TypeScript, fast watch mode, one runner across all workspaces                                                                                                                  | Playwright remains separate for end-to-end tests                                                                                         |
+| ADR-011 | 15-minute JWT access tokens with rotating, hashed, family-revoked refresh tokens in an httpOnly cookie | Short exposure window without per-request token lookups, stolen refresh tokens are detected through reuse, and scripts in the page cannot read the refresh token                              | Access tokens cannot be revoked before expiry; refresh needs a database write; login is throttled per IP and fails open if Redis is down |
 
 ---
 
