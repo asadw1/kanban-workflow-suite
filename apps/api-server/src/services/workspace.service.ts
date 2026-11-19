@@ -17,6 +17,7 @@ import type {
   WorkspaceDto,
   WorkspaceMemberDto,
 } from "shared-types";
+import { CAPABILITY_MINIMUM_ROLE } from "shared-types";
 import { AppError } from "@/errors/app-error";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
@@ -133,7 +134,11 @@ export class WorkspaceService {
    * @throws AppError 404 `WORKSPACE_NOT_FOUND` for non-members.
    */
   async get(userId: string, workspaceId: string): Promise<WorkspaceDto> {
-    const role = await this.deps.guard.requireRole(userId, workspaceId, "VIEWER");
+    const role = await this.deps.guard.requireRole(
+      userId,
+      workspaceId,
+      CAPABILITY_MINIMUM_ROLE["workspace.view"],
+    );
     const workspace = await this.deps.prisma.workspace.findUnique({ where: { id: workspaceId } });
     if (!workspace) throw new AppError(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
     return { id: workspace.id, name: workspace.name, slug: workspace.slug, role };
@@ -153,7 +158,11 @@ export class WorkspaceService {
   async getBySlug(userId: string, slug: string): Promise<WorkspaceDto> {
     const workspace = await this.deps.prisma.workspace.findUnique({ where: { slug } });
     if (!workspace) throw new AppError(404, "WORKSPACE_NOT_FOUND", "Workspace not found.");
-    const role = await this.deps.guard.requireRole(userId, workspace.id, "VIEWER");
+    const role = await this.deps.guard.requireRole(
+      userId,
+      workspace.id,
+      CAPABILITY_MINIMUM_ROLE["workspace.view"],
+    );
     return { id: workspace.id, name: workspace.name, slug: workspace.slug, role };
   }
 
@@ -171,7 +180,7 @@ export class WorkspaceService {
     workspaceId: string,
     page: PaginationQuery,
   ): Promise<Page<WorkspaceMemberDto>> {
-    await this.deps.guard.requireRole(userId, workspaceId, "VIEWER");
+    await this.deps.guard.requireRole(userId, workspaceId, CAPABILITY_MINIMUM_ROLE["members.view"]);
     const rows = await this.deps.prisma.workspaceMember.findMany({
       where: { workspaceId },
       include: { user: true },
@@ -208,7 +217,11 @@ export class WorkspaceService {
     workspaceId: string,
     input: InviteMemberRequest,
   ): Promise<WorkspaceMemberDto> {
-    const actorRole = await this.deps.guard.requireRole(actorId, workspaceId, "ADMIN");
+    const actorRole = await this.deps.guard.requireRole(
+      actorId,
+      workspaceId,
+      CAPABILITY_MINIMUM_ROLE["members.invite"],
+    );
     this.assertMayAssign(actorRole, input.role);
 
     const user = await this.deps.prisma.user.findUnique({ where: { email: input.email } });
@@ -262,7 +275,11 @@ export class WorkspaceService {
     memberId: string,
     input: ChangeMemberRoleRequest,
   ): Promise<WorkspaceMemberDto> {
-    const actorRole = await this.deps.guard.requireRole(actorId, workspaceId, "ADMIN");
+    const actorRole = await this.deps.guard.requireRole(
+      actorId,
+      workspaceId,
+      CAPABILITY_MINIMUM_ROLE["members.changeRole"],
+    );
     return this.deps.prisma.$transaction(async (tx) => {
       const target = await tx.workspaceMember.findFirst({
         where: { id: memberId, workspaceId },
