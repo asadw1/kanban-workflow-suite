@@ -75,6 +75,25 @@ describe("createAppServices", () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
+  it("wires the typed services to the right clients", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) return json(authBody("tok-login"));
+      return json({ items: [], nextCursor: null });
+    });
+    const services = build(fetchImpl);
+
+    const session = await services.auth.login({ email: "a@b.co", password: "pw" });
+    services.session.setAccessToken(session.accessToken);
+    await services.workspaces.list({ limit: 5 });
+
+    const [loginCall, listCall] = fetchImpl.mock.calls;
+    // Login goes out unauthenticated; the workspace call carries the freshly adopted token.
+    expect(new Headers(loginCall?.[1]?.headers).get("authorization")).toBeNull();
+    expect(new Headers(listCall?.[1]?.headers).get("authorization")).toBe("Bearer tok-login");
+    expect(services.members).toBeDefined();
+  });
+
   it("uses the browser coordinator and global fetch by default", () => {
     const services = createAppServices({ apiUrl: "http://api.test" });
     expect(services.session.getStatus()).toBe("loading");

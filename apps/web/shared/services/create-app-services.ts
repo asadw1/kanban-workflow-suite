@@ -5,13 +5,16 @@
  * (see `useServices`), which keeps the network and session swappable in tests.
  */
 import { AuthResponseSchema } from "shared-types";
+import { AuthApi } from "@/shared/services/auth-api";
 import { BrowserCrossTabCoordinator } from "@/shared/services/browser-cross-tab-coordinator";
 import type { CrossTabCoordinator } from "@/shared/services/cross-tab-coordinator.types";
 import { FetchHttpClient } from "@/shared/services/fetch-http-client";
 import type { HttpClient } from "@/shared/services/http-client.types";
+import { MemberApi } from "@/shared/services/member-api";
 import type { Notifier } from "@/shared/services/notifier.types";
 import { SessionManager } from "@/shared/services/session-manager";
 import { SonnerNotifier } from "@/shared/services/sonner-notifier";
+import { WorkspaceApi } from "@/shared/services/workspace-api";
 
 /** Everything the UI data layer needs. */
 export interface AppServices {
@@ -23,6 +26,12 @@ export interface AppServices {
    * refresh-and-retry, which is what prevents the refresh call from recursing into itself.
    */
   authHttp: HttpClient;
+  /** Authentication endpoints (register, login, logout, me). */
+  auth: AuthApi;
+  /** Workspace endpoints. */
+  workspaces: WorkspaceApi;
+  /** Workspace membership endpoints. */
+  members: MemberApi;
   /** User notifications (toasts); components use it through `useNotifier`. */
   notifier: Notifier;
 }
@@ -70,5 +79,13 @@ export function createAppServices(config: AppServicesConfig): AppServices {
     fetchImpl: config.fetchImpl,
   });
 
-  return { session, http, authHttp, notifier: new SonnerNotifier() };
+  return {
+    session,
+    http,
+    authHttp,
+    auth: new AuthApi({ authHttp, http }),
+    workspaces: new WorkspaceApi(http),
+    members: new MemberApi(http),
+    notifier: new SonnerNotifier(),
+  };
 }

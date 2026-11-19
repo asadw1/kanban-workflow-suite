@@ -10,7 +10,10 @@ import type { ReactElement } from "react";
 import { NavigationContext } from "@/shared/hooks/use-navigation";
 import { ServicesContext } from "@/shared/hooks/use-services";
 import type { AppServices } from "@/shared/services/create-app-services";
+import { AuthApi } from "@/shared/services/auth-api";
 import { createQueryClient } from "@/shared/services/create-query-client";
+import { MemberApi } from "@/shared/services/member-api";
+import { WorkspaceApi } from "@/shared/services/workspace-api";
 import type { AppNavigator } from "@/shared/services/navigator.types";
 import type { HttpClient } from "@/shared/services/http-client.types";
 import { SessionManager } from "@/shared/services/session-manager";
@@ -26,14 +29,21 @@ export function createFakeServices(overrides: Partial<AppServices> = {}): AppSer
       throw new Error("unexpected http.send");
     },
   };
+  // The typed services default to real ones over whichever transports the test supplied, so a
+  // test can fake only the HTTP layer and still exercise real request building and validation.
+  const http = overrides.http ?? unusedHttp;
+  const authHttp = overrides.authHttp ?? unusedHttp;
   return {
     session: new SessionManager({
       refreshTransport: async () => "fake-token",
       coordinator: new InMemoryTabBus().createTab(),
       sleep: async () => undefined,
     }),
-    http: unusedHttp,
-    authHttp: unusedHttp,
+    http,
+    authHttp,
+    auth: new AuthApi({ authHttp, http }),
+    workspaces: new WorkspaceApi(http),
+    members: new MemberApi(http),
     notifier: { success: () => undefined, info: () => undefined, error: () => undefined },
     ...overrides,
   };

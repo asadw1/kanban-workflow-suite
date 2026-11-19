@@ -15,6 +15,8 @@ export const queryKeys = {
   workspaces: {
     /** Everything about workspaces; invalidate to refetch any workspace query. */
     all: ["workspaces"] as const,
+    /** Prefix of every workspace list query, for invalidation after a workspace is created. */
+    lists: ["workspaces", "list"] as const,
     list: (query: PaginationQuery) => ["workspaces", "list", query] as const,
     bySlug: (slug: string) => ["workspaces", "slug", slug] as const,
     members: (workspaceId: string, query: PaginationQuery) =>

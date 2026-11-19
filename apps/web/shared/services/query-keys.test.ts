@@ -18,12 +18,18 @@ describe("queryKeys", () => {
   it("nests every workspace key under the workspaces root", () => {
     const root = queryKeys.workspaces.all;
     for (const key of [
+      queryKeys.workspaces.lists,
       queryKeys.workspaces.list(page),
       queryKeys.workspaces.bySlug("acme"),
       queryKeys.workspaces.members("w1", page),
     ]) {
       expect(key.slice(0, root.length)).toEqual(root);
     }
+  });
+
+  it("nests every list page under the lists prefix", () => {
+    const prefix = queryKeys.workspaces.lists;
+    expect(queryKeys.workspaces.list(page).slice(0, prefix.length)).toEqual(prefix);
   });
 
   it("nests member pages under the per-workspace members prefix", () => {
