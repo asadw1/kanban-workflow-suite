@@ -71,7 +71,14 @@ export async function buildApp(config: AppConfig, deps: AppDependencies): Promis
   });
 
   await app.register(helmet);
-  await app.register(cors, { origin: config.WEB_ORIGIN, credentials: true });
+  await app.register(cors, {
+    origin: config.WEB_ORIGIN,
+    credentials: true,
+    // The plugin defaults to GET, HEAD and POST only, which makes browsers refuse the preflight
+    // for PATCH (member role changes) and DELETE. Listing the verbs the API uses keeps the
+    // allow-list explicit rather than permissive.
+    methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE"],
+  });
   await app.register(cookie);
 
   app.addHook("onSend", async (request, reply) => {

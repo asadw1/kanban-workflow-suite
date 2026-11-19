@@ -150,6 +150,25 @@ describe("request ids and CORS", () => {
     // blocked by the mismatch. It must never reflect the caller's origin or use a wildcard.
     expect(denied.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
   });
+
+  it("allows the verbs the API uses in preflight, including PATCH and DELETE", async () => {
+    const instance = await build();
+    const res = await instance.inject({
+      method: "OPTIONS",
+      url: "/workspaces/w1/members/m1",
+      headers: {
+        origin: "http://localhost:3000",
+        "access-control-request-method": "PATCH",
+        "access-control-request-headers": "authorization,content-type",
+      },
+    });
+    expect(res.statusCode).toBe(204);
+    const methods = String(res.headers["access-control-allow-methods"])
+      .split(",")
+      .map((m) => m.trim());
+    expect(methods).toEqual(expect.arrayContaining(["GET", "POST", "PATCH", "DELETE"]));
+    expect(res.headers["access-control-allow-credentials"]).toBe("true");
+  });
 });
 
 describe("rate limiting", () => {
