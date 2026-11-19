@@ -1,0 +1,77 @@
+/**
+ * @file default-commands.test.ts
+ * @description Tests the built-in command providers and the default registry: what each offers
+ * in and out of a workspace, and the navigation each command performs.
+ */
+import type { WorkspaceDto } from "shared-types";
+import { describe, expect, it, vi } from "vitest";
+import {
+  defaultCommandRegistry,
+  globalNavigationCommands,
+  workspaceNavigationCommands,
+  workspaceSwitchCommands,
+} from "@/shared/services/default-commands";
+
+const acme: WorkspaceDto = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" };
+const beta: WorkspaceDto = { id: "w2", name: "Beta Labs", slug: "beta", role: "MEMBER" };
+
+const base = () => ({ workspaces: [acme, beta], navigate: vi.fn() });
+
+describe("globalNavigationCommands", () => {
+  it("offers home and workspace creation everywhere", () => {
+    const ctx = base();
+    const commands = globalNavigationCommands(ctx);
+    expect(commands.map((c) => c.id)).toEqual(["nav.home", "nav.newWorkspace"]);
+
+    commands[0]?.run();
+    commands[1]?.run();
+    expect(ctx.navigate.mock.calls).toEqual([["/"], ["/workspaces/new"]]);
+  });
+});
+
+describe("workspaceNavigationCommands", () => {
+  it("offers nothing outside a workspace", () => {
+    expect(workspaceNavigationCommands(base())).toEqual([]);
+  });
+
+  it("offers the overview of the open workspace", () => {
+    const ctx = { ...base(), currentWorkspace: acme };
+    const [overview] = workspaceNavigationCommands(ctx);
+    expect(overview?.label).toBe("Open Acme");
+    overview?.run();
+    expect(ctx.navigate).toHaveBeenCalledWith("/acme");
+  });
+});
+
+describe("workspaceSwitchCommands", () => {
+  it("offers every workspace when none is open", () => {
+    const commands = workspaceSwitchCommands(base());
+    expect(commands.map((c) => c.label)).toEqual(["Switch to Acme", "Switch to Beta Labs"]);
+  });
+
+  it("leaves out the open workspace and navigates to the chosen one", () => {
+    const ctx = { ...base(), currentWorkspace: acme };
+    const commands = workspaceSwitchCommands(ctx);
+    expect(commands.map((c) => c.id)).toEqual(["workspace.switch.w2"]);
+    commands[0]?.run();
+    expect(ctx.navigate).toHaveBeenCalledWith("/beta");
+  });
+
+  it("offers nothing when the user has no workspaces", () => {
+    expect(workspaceSwitchCommands({ workspaces: [], navigate: vi.fn() })).toEqual([]);
+  });
+});
+
+describe("defaultCommandRegistry", () => {
+  it("combines the providers without duplicate ids", () => {
+    const ids = defaultCommandRegistry
+      .resolve({ ...base(), currentWorkspace: acme })
+      .map((c) => c.id);
+    expect(ids).toEqual([
+      "nav.home",
+      "nav.newWorkspace",
+      "workspace.overview",
+      "workspace.switch.w2",
+    ]);
+  });
+});

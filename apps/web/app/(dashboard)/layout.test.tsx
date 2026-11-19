@@ -6,8 +6,9 @@
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import DashboardLayout from "@/app/(dashboard)/layout";
+import { useCommandPaletteStore } from "@/stores/command-palette-store";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import {
   createFakeNavigator,
@@ -38,6 +39,8 @@ function setup(signedIn: boolean) {
 }
 
 describe("DashboardLayout", () => {
+  beforeEach(() => useCommandPaletteStore.setState({ open: false }));
+
   it("redirects signed-out visitors without rendering the page", async () => {
     const { navigator } = setup(false);
     await waitFor(() =>
@@ -52,6 +55,17 @@ describe("DashboardLayout", () => {
     expect(await screen.findByRole("button", { name: "Acme" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(await screen.findByText("ada@example.com")).toBeInTheDocument();
+  });
+
+  it("opens the command palette from the header button and the keyboard", async () => {
+    setup(true);
+    await userEvent.click(screen.getByRole("button", { name: "Search commands" }));
+    expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await userEvent.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("dialog", { name: "Command palette" })).toBeInTheDocument();
   });
 
   it("signs out through the menu and ends the session", async () => {

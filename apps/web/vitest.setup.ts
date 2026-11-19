@@ -20,6 +20,18 @@ vi.stubGlobal("matchMedia", (query: string) => ({
   dispatchEvent: () => false,
 }));
 
+// jsdom has no layout engine, so cmdk (the command palette) fails without these two browser
+// APIs. Neither affects what the tests assert: there is no layout to observe or scroll.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  },
+);
+Element.prototype.scrollIntoView = () => undefined;
+
 afterEach(() => {
   cleanup();
 });

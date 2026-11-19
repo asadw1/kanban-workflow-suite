@@ -13,6 +13,8 @@ export const MAIN_CONTENT_ID = "main-content";
 export interface AppShellProps {
   /** Workspace switcher, shown at the start of the header. */
   workspaceSwitcher: ReactNode;
+  /** Button that opens the command palette, shown before the account menu. */
+  commandTrigger: ReactNode;
   /** Account menu, shown at the end of the header. */
   userMenu: ReactNode;
   /** The page. */
@@ -25,7 +27,7 @@ export interface AppShellProps {
  * @param props - See {@link AppShellProps}.
  * @returns The shell element.
  */
-export function AppShell({ workspaceSwitcher, userMenu, children }: AppShellProps) {
+export function AppShell({ workspaceSwitcher, commandTrigger, userMenu, children }: AppShellProps) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* First focusable element, so keyboard users can bypass the header (WCAG 2.4.1). It is
@@ -40,7 +42,10 @@ export function AppShell({ workspaceSwitcher, userMenu, children }: AppShellProp
         <nav aria-label="Workspace" className="flex items-center gap-2">
           {workspaceSwitcher}
         </nav>
-        {userMenu}
+        <div className="flex items-center gap-2">
+          {commandTrigger}
+          {userMenu}
+        </div>
       </header>
       {/* tabIndex -1 lets the skip link move focus here without adding a tab stop. */}
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className="p-4 outline-none">

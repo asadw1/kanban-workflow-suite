@@ -11,6 +11,7 @@ import { useNavigation } from "@/shared/hooks/use-navigation";
 import { useWorkspaces } from "@/shared/hooks/use-workspaces";
 import { routes } from "@/shared/services/routes";
 import { FIRST_PAGE } from "@/shared/utils/pagination";
+import { currentWorkspaceSlug } from "@/shared/utils/workspace-slug";
 
 /**
  * Renders the workspace switcher with live data.
@@ -22,10 +23,7 @@ export function WorkspaceSwitcherContainer() {
   const navigation = useNavigation();
   const { data, isPending, error, refetch } = useWorkspaces(FIRST_PAGE);
 
-  // The first path segment is the workspace slug on workspace pages. Slugs that collide with
-  // static routes (`workspaces`, `login`, ...) are reserved, so on `/workspaces/new` it simply
-  // matches nothing and no workspace is shown as current.
-  const currentSlug = navigation.pathname.split("/")[1] || undefined;
+  const currentSlug = currentWorkspaceSlug(navigation.pathname);
 
   return (
     <WorkspaceSwitcher

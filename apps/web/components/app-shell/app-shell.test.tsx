@@ -11,7 +11,11 @@ import { expectNoA11yViolations } from "@/shared/testing/expect-accessible";
 
 const setup = () =>
   render(
-    <AppShell workspaceSwitcher={<button>Switcher</button>} userMenu={<button>Account</button>}>
+    <AppShell
+      workspaceSwitcher={<button>Switcher</button>}
+      commandTrigger={<button>Search</button>}
+      userMenu={<button>Account</button>}
+    >
       <p>page body</p>
     </AppShell>,
   );
