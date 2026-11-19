@@ -7,11 +7,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { WorkspaceSwitcher } from "@/components/workspace/workspace-switcher";
 import { expectNoA11yViolations } from "@/shared/testing/expect-accessible";
 
-const acme = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" } as const;
-const beta = { id: "w2", name: "Beta Labs", slug: "beta", role: "MEMBER" } as const;
+const acme = makeWorkspace();
+const beta = makeWorkspace({ id: "w2", name: "Beta Labs", slug: "beta", role: "MEMBER" });
 
 const setup = (props: Partial<React.ComponentProps<typeof WorkspaceSwitcher>> = {}) => {
   const handlers = { onSelect: vi.fn(), onCreate: vi.fn(), onRetry: vi.fn() };

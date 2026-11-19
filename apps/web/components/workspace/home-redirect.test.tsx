@@ -6,6 +6,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { HomeRedirect } from "@/components/workspace/home-redirect";
 import { ApiError } from "@/shared/services/api-error";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
@@ -19,7 +20,7 @@ function setup(route: unknown) {
   return { ...renderWithServices(<HomeRedirect />, services), requests };
 }
 
-const acme = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" };
+const acme = makeWorkspace();
 
 describe("HomeRedirect", () => {
   it("opens the first workspace the server lists", async () => {

@@ -8,10 +8,13 @@
  * Open/Closed: a new feature adds a command by registering a provider. Neither the registry nor
  * the palette UI changes. Permission filtering lives here once, so no provider can forget it.
  *
+ * Permissions come from the API: each workspace DTO lists the capabilities the caller holds in it,
+ * and the registry only checks that list. The web app holds no table of which role may do what.
+ *
  * Security note: filtering by capability only hides commands the server would refuse anyway. The
  * API re-checks the caller's role on every request.
  */
-import { can, type Capability, type WorkspaceDto } from "shared-types";
+import type { Capability, WorkspaceDto } from "shared-types";
 
 /** What a provider needs to know to build commands. */
 export interface CommandContext {
@@ -34,8 +37,8 @@ export interface CommandDefinition {
   /** Extra search terms that are not in the label. */
   keywords?: readonly string[];
   /**
-   * Capability the caller must hold in the current workspace. A command with a capability is
-   * hidden outside a workspace and when the caller's role lacks it.
+   * Capability the caller must hold in the current workspace, as reported by the API. A command
+   * with a capability is hidden outside a workspace and when the list does not include it.
    */
   capability?: Capability;
   /** Performs the action. Providers close over what they need from the context. */
@@ -71,8 +74,8 @@ export class CommandRegistry {
   }
 }
 
-/** A command without a capability is always shown; one with a capability needs a matching role. */
+/** A command without a capability is always shown; one with a capability must be on the DTO list. */
 function isPermitted(command: CommandDefinition, context: CommandContext): boolean {
   if (!command.capability) return true;
-  return context.currentWorkspace ? can(context.currentWorkspace.role, command.capability) : false;
+  return context.currentWorkspace?.capabilities.includes(command.capability) ?? false;
 }

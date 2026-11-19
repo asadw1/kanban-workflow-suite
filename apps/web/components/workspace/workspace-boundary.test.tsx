@@ -7,6 +7,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { WorkspaceBoundary } from "@/components/workspace/workspace-boundary";
 import { useCurrentWorkspace } from "@/shared/hooks/use-current-workspace";
 import { ApiError } from "@/shared/services/api-error";
@@ -14,7 +15,7 @@ import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import { expectNoA11yViolations } from "@/shared/testing/expect-accessible";
 import { createFakeServices, renderWithServices } from "@/shared/testing/render-with-services";
 
-const workspace = { id: "w1", name: "Acme", slug: "acme", role: "ADMIN" };
+const workspace = makeWorkspace({ role: "ADMIN" });
 
 function Child() {
   const current = useCurrentWorkspace();

@@ -4,10 +4,11 @@
  * validation, including URL-encoding of the slug.
  */
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { WorkspaceApi } from "@/shared/services/workspace-api";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 
-const workspace = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" };
+const workspace = makeWorkspace();
 
 describe("WorkspaceApi", () => {
   it("lists a page with pagination parameters", async () => {

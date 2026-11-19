@@ -5,6 +5,7 @@
  */
 import type { WorkspaceDto } from "shared-types";
 import { describe, expect, it, vi } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import {
   defaultCommandRegistry,
   globalNavigationCommands,
@@ -12,8 +13,13 @@ import {
   workspaceSwitchCommands,
 } from "@/shared/services/default-commands";
 
-const acme: WorkspaceDto = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" };
-const beta: WorkspaceDto = { id: "w2", name: "Beta Labs", slug: "beta", role: "MEMBER" };
+const acme: WorkspaceDto = makeWorkspace();
+const beta: WorkspaceDto = makeWorkspace({
+  id: "w2",
+  name: "Beta Labs",
+  slug: "beta",
+  role: "MEMBER",
+});
 
 const base = () => ({ workspaces: [acme, beta], navigate: vi.fn() });
 

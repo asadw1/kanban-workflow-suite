@@ -5,6 +5,7 @@
  */
 import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { useCreateWorkspace } from "@/shared/hooks/use-create-workspace";
 import { useWorkspaceBySlug, useWorkspaces } from "@/shared/hooks/use-workspaces";
 import { ApiError } from "@/shared/services/api-error";
@@ -12,7 +13,7 @@ import { queryKeys } from "@/shared/services/query-keys";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import { createFakeServices, renderHookWithServices } from "@/shared/testing/render-with-services";
 
-const workspace = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" };
+const workspace = makeWorkspace();
 const page = { limit: 50 };
 
 function signedIn(routes: Parameters<typeof createFakeHttp>[0]) {

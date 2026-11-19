@@ -6,12 +6,13 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { CreateWorkspaceContainer } from "@/components/workspace/create-workspace-container";
 import { ApiError } from "@/shared/services/api-error";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import { createFakeServices, renderWithServices } from "@/shared/testing/render-with-services";
 
-const workspace = { id: "w1", name: "Acme Corp", slug: "acme-corp", role: "OWNER" };
+const workspace = makeWorkspace({ name: "Acme Corp", slug: "acme-corp" });
 
 function setup(route: unknown) {
   const { http, requests } = createFakeHttp({

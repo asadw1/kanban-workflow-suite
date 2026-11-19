@@ -5,6 +5,7 @@
  */
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import HomePage from "@/app/page";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import { createFakeServices, renderWithServices } from "@/shared/testing/render-with-services";
@@ -20,7 +21,7 @@ describe("HomePage", () => {
   it("sends a signed-in user to their first workspace", async () => {
     const { http } = createFakeHttp({
       "GET /workspaces": {
-        items: [{ id: "w1", name: "Acme", slug: "acme", role: "OWNER" }],
+        items: [makeWorkspace()],
         nextCursor: null,
       },
     });

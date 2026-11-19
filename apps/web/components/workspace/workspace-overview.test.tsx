@@ -4,12 +4,13 @@
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { WorkspaceOverview } from "@/components/workspace/workspace-overview";
 import { WorkspaceOverviewContainer } from "@/components/workspace/workspace-overview-container";
 import { CurrentWorkspaceContext } from "@/shared/hooks/use-current-workspace";
 import { expectNoA11yViolations } from "@/shared/testing/expect-accessible";
 
-const workspace = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" } as const;
+const workspace = makeWorkspace();
 
 describe("WorkspaceOverview", () => {
   it("shows the workspace name, the caller role and the empty state", async () => {

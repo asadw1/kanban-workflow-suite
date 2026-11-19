@@ -6,6 +6,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { CommandPaletteContainer } from "@/components/command-palette/command-palette-container";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import {
@@ -16,8 +17,8 @@ import {
 import { useCommandPaletteStore } from "@/stores/command-palette-store";
 
 const items = [
-  { id: "w1", name: "Acme", slug: "acme", role: "OWNER" },
-  { id: "w2", name: "Beta Labs", slug: "beta", role: "VIEWER" },
+  makeWorkspace(),
+  makeWorkspace({ id: "w2", name: "Beta Labs", slug: "beta", role: "VIEWER" }),
 ];
 
 function setup(pathname = "/acme") {

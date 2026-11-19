@@ -8,10 +8,11 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import WorkspaceLayout from "@/app/(dashboard)/[workspaceSlug]/layout";
 import WorkspacePage from "@/app/(dashboard)/[workspaceSlug]/page";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import { createFakeServices, renderWithServices } from "@/shared/testing/render-with-services";
 
-const workspace = { id: "w1", name: "Acme", slug: "acme", role: "MEMBER" };
+const workspace = makeWorkspace({ role: "MEMBER" });
 
 describe("workspace routes", () => {
   it("renders the landing page for a valid workspace", async () => {

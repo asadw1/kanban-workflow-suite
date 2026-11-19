@@ -7,6 +7,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import DashboardLayout from "@/app/(dashboard)/layout";
 import { useCommandPaletteStore } from "@/stores/command-palette-store";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
@@ -17,7 +18,7 @@ import {
 } from "@/shared/testing/render-with-services";
 
 const user = { id: "u1", email: "ada@example.com", name: "Ada Lovelace", avatarUrl: null };
-const workspace = { id: "w1", name: "Acme", slug: "acme", role: "OWNER" };
+const workspace = makeWorkspace();
 
 function setup(signedIn: boolean) {
   const authed = createFakeHttp({

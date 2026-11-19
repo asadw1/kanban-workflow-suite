@@ -1,9 +1,10 @@
 /**
  * @file command-registry.test.ts
- * @description Tests the registry: provider order, capability-based permission filtering for
- * every role, hiding capability commands outside a workspace, and duplicate-id detection.
+ * @description Tests the registry: provider order, filtering by the capability list the API
+ * reports (and not by role), hiding capability commands outside a workspace, and duplicate-id
+ * detection.
  */
-import { CAPABILITY_MINIMUM_ROLE, type Role, type WorkspaceDto } from "shared-types";
+import type { Capability, WorkspaceDto } from "shared-types";
 import { describe, expect, it, vi } from "vitest";
 import {
   CommandRegistry,
@@ -11,14 +12,16 @@ import {
   type CommandDefinition,
   type CommandProvider,
 } from "@/shared/services/command-registry";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 
-const workspaceAs = (role: Role): WorkspaceDto => ({ id: "w1", name: "Acme", slug: "acme", role });
-
-const context = (role?: Role): CommandContext => ({
+const context = (currentWorkspace?: WorkspaceDto): CommandContext => ({
   workspaces: [],
-  currentWorkspace: role ? workspaceAs(role) : undefined,
+  currentWorkspace,
   navigate: vi.fn(),
 });
+
+const withCapabilities = (capabilities: Capability[], role: WorkspaceDto["role"] = "MEMBER") =>
+  makeWorkspace({ role, capabilities });
 
 const command = (id: string, extra: Partial<CommandDefinition> = {}): CommandDefinition => ({
   id,
@@ -39,7 +42,7 @@ describe("CommandRegistry", () => {
 
   it("passes the context to every provider", () => {
     const provider = vi.fn<CommandProvider>(() => []);
-    const ctx = context("OWNER");
+    const ctx = context(makeWorkspace());
     new CommandRegistry([provider]).resolve(ctx);
     expect(provider).toHaveBeenCalledWith(ctx);
   });
@@ -56,21 +59,31 @@ describe("CommandRegistry", () => {
     expect(registry.resolve(context())).toEqual([]);
   });
 
-  it("filters capability commands by role for every role", () => {
+  it("shows a capability command only when the API listed that capability", () => {
     const registry = new CommandRegistry([
       () => [
         command("view", { capability: "members.view" }),
         command("invite", { capability: "members.invite" }),
       ],
     ]);
-    const idsFor = (role: Role) => registry.resolve(context(role)).map((c) => c.id);
+    const idsFor = (capabilities: Capability[]) =>
+      registry.resolve(context(withCapabilities(capabilities))).map((c) => c.id);
 
-    expect(idsFor("VIEWER")).toEqual(["view"]);
-    expect(idsFor("MEMBER")).toEqual(["view"]);
-    expect(idsFor("ADMIN")).toEqual(["view", "invite"]);
-    expect(idsFor("OWNER")).toEqual(["view", "invite"]);
-    // The registry must agree with the shared capability map the server uses.
-    expect(CAPABILITY_MINIMUM_ROLE["members.invite"]).toBe("ADMIN");
+    expect(idsFor([])).toEqual([]);
+    expect(idsFor(["members.view"])).toEqual(["view"]);
+    expect(idsFor(["members.view", "members.invite"])).toEqual(["view", "invite"]);
+  });
+
+  it("trusts the API's list over the role, since the client holds no role rules", () => {
+    const registry = new CommandRegistry([
+      () => [command("invite", { capability: "members.invite" })],
+    ]);
+    // An OWNER the server did not grant the capability to (for example a future per-workspace
+    // restriction) must not see the command; a MEMBER the server did grant it to must.
+    expect(registry.resolve(context(withCapabilities([], "OWNER")))).toEqual([]);
+    expect(
+      registry.resolve(context(withCapabilities(["members.invite"], "MEMBER"))).map((c) => c.id),
+    ).toEqual(["invite"]);
   });
 
   it("rejects duplicate ids even across providers", () => {

@@ -6,6 +6,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { makeWorkspace } from "@/shared/testing/fixtures";
 import { WorkspaceSwitcherContainer } from "@/components/workspace/workspace-switcher-container";
 import { ApiError } from "@/shared/services/api-error";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
@@ -16,8 +17,8 @@ import {
 } from "@/shared/testing/render-with-services";
 
 const items = [
-  { id: "w1", name: "Acme", slug: "acme", role: "OWNER" },
-  { id: "w2", name: "Beta Labs", slug: "beta", role: "MEMBER" },
+  makeWorkspace(),
+  makeWorkspace({ id: "w2", name: "Beta Labs", slug: "beta", role: "MEMBER" }),
 ];
 
 function setup(pathname: string, route: unknown = { items, nextCursor: null }) {
