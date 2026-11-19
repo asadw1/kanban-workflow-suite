@@ -5,8 +5,8 @@
  * Excluded from coverage (test support).
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { render, renderHook } from "@testing-library/react";
+import type { ReactElement, ReactNode } from "react";
 import { NavigationContext } from "@/shared/hooks/use-navigation";
 import { ServicesContext } from "@/shared/hooks/use-services";
 import type { AppServices } from "@/shared/services/create-app-services";
@@ -61,6 +61,29 @@ export function createFakeNavigator(pathname = "/"): AppNavigator & {
     replace: (path) => void calls.push({ method: "replace", path }),
     back: () => void calls.push({ method: "back" }),
   };
+}
+
+/**
+ * Renders a hook inside the real provider tree (services, navigation, QueryClient).
+ *
+ * @param hook - The hook under test.
+ * @param services - Fake services; defaults to {@link createFakeServices}.
+ * @returns The RTL `renderHook` result plus the services, query client and navigator.
+ */
+export function renderHookWithServices<T>(
+  hook: () => T,
+  services: AppServices = createFakeServices(),
+  navigator: ReturnType<typeof createFakeNavigator> = createFakeNavigator(),
+) {
+  const queryClient = createQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ServicesContext.Provider value={services}>
+      <NavigationContext.Provider value={navigator}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </NavigationContext.Provider>
+    </ServicesContext.Provider>
+  );
+  return { ...renderHook(hook, { wrapper }), services, queryClient, navigator };
 }
 
 /** Renders `ui` with services and a QueryClient; returns the RTL result plus the services. */
