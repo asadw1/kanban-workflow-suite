@@ -2,7 +2,7 @@
 #
 # Jobs run in parallel on separate runners:
 #   - verify:      format, lint, typecheck, unit tests with coverage gates, build
-#   - integration: API integration suite against a real PostgreSQL service container
+#   - integration: API integration suite against real PostgreSQL and Redis service containers
 #
 # Nothing here deploys. Deployment lanes (dev/uat/preprod/prod) will be added later as
 # GitHub Environments with their own secrets and approval gates.
@@ -84,8 +84,19 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # The rate-limit integration test runs against a real Redis, like production.
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DATABASE_URL: postgresql://prisma:prisma@localhost:5432/kanban_db?schema=public
+      REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v7
 
