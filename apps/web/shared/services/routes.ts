@@ -24,6 +24,12 @@ export const routes = {
   workspaceMembers: (slug: string): string => `/${segment(slug)}/settings/members`,
 } as const;
 
+/** Appends the return target to an auth page path when it is safe and not just the home page. */
+function withReturnTo(path: string, returnTo?: string | null): string {
+  if (!isSafeInternalPath(returnTo) || returnTo === routes.home) return path;
+  return `${path}?${NEXT_PARAM}=${encodeURIComponent(returnTo)}`;
+}
+
 /**
  * Builds the sign-in URL, optionally remembering where the user was heading.
  *
@@ -34,6 +40,16 @@ export const routes = {
  * @returns `/login`, or `/login?next=<encoded path>`.
  */
 export function loginUrl(returnTo?: string | null): string {
-  if (!isSafeInternalPath(returnTo) || returnTo === routes.home) return routes.login;
-  return `${routes.login}?${NEXT_PARAM}=${encodeURIComponent(returnTo)}`;
+  return withReturnTo(routes.login, returnTo);
+}
+
+/**
+ * Builds the registration URL, keeping the return target so a new user lands where they were
+ * heading, with the same safety rules as {@link loginUrl}.
+ *
+ * @param returnTo - Path to come back to after registering.
+ * @returns `/register`, or `/register?next=<encoded path>`.
+ */
+export function registerUrl(returnTo?: string | null): string {
+  return withReturnTo(routes.register, returnTo);
 }

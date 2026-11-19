@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { RESERVED_WORKSPACE_SLUGS } from "shared-types";
 import { describe, expect, it } from "vitest";
-import { NEXT_PARAM, loginUrl, routes } from "@/shared/services/routes";
+import { NEXT_PARAM, loginUrl, registerUrl, routes } from "@/shared/services/routes";
 
 describe("routes", () => {
   it("exposes the static paths", () => {
@@ -43,6 +43,15 @@ describe("loginUrl", () => {
     expect(loginUrl("/")).toBe("/login");
     expect(loginUrl("https://evil.example")).toBe("/login");
     expect(loginUrl("//evil.example")).toBe("/login");
+  });
+});
+
+describe("registerUrl", () => {
+  it("mirrors loginUrl for the registration page", () => {
+    expect(registerUrl()).toBe("/register");
+    expect(registerUrl("/acme/boards")).toBe(`/register?${NEXT_PARAM}=%2Facme%2Fboards`);
+    expect(registerUrl("https://evil.example")).toBe("/register");
+    expect(registerUrl("/")).toBe("/register");
   });
 });
 
