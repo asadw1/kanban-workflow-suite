@@ -171,7 +171,7 @@ These apply to all items below and are part of each stage's definition of done:
 - [x] `AuthGate` that redirects unauthenticated users to `/login?next=`
 - [x] Build the protected `(dashboard)/[workspaceSlug]` layout shell: app frame with skip link, workspace boundary (loading, not found, retry) and landing page
 - [x] Build the workspace switcher and the `/workspaces/new` page
-- [ ] Build the command palette shell (`Cmd+K`) with a permission-filtered `commandRegistry` and navigation commands
+- [x] Build the command palette shell (`Cmd+K`) with a permission-filtered `commandRegistry` and navigation commands (providers are the extension point; capabilities come from the map shared with the API)
 - [ ] Build the members settings page with the invite dialog and role change
 
 ### Exit criteria
