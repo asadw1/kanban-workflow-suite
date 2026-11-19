@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { RegisterRequestSchema, type RegisterRequest } from "shared-types";
 import type { z } from "zod";
-import { AuthFormShell } from "@/components/auth/auth-form-shell";
+import { FormCard } from "@/shared/components/form-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/shared/components/form-field";
@@ -45,7 +45,7 @@ export function RegisterForm({ onSubmit, isSubmitting, formError, loginHref }: R
   });
 
   return (
-    <AuthFormShell
+    <FormCard
       title="Create your account"
       description="Start collaborating with your team in minutes."
       footer={
@@ -108,6 +108,6 @@ export function RegisterForm({ onSubmit, isSubmitting, formError, loginHref }: R
           {isSubmitting ? "Creating account…" : "Create account"}
         </Button>
       </form>
-    </AuthFormShell>
+    </FormCard>
   );
 }

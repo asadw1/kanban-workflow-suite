@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { LoginRequestSchema, type LoginRequest } from "shared-types";
 import type { z } from "zod";
-import { AuthFormShell } from "@/components/auth/auth-form-shell";
+import { FormCard } from "@/shared/components/form-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/shared/components/form-field";
@@ -45,7 +45,7 @@ export function LoginForm({ onSubmit, isSubmitting, formError, registerHref }: L
   });
 
   return (
-    <AuthFormShell
+    <FormCard
       title="Sign in"
       description="Welcome back. Enter your details to continue."
       footer={
@@ -92,6 +92,6 @@ export function LoginForm({ onSubmit, isSubmitting, formError, registerHref }: L
           {isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
       </form>
-    </AuthFormShell>
+    </FormCard>
   );
 }
