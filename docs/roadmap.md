@@ -166,8 +166,8 @@ These apply to all items below and are part of each stage's definition of done:
 - [x] Routing foundation: route registry, `useNavigation` adapter and the open-redirect guard
 - [x] Accessibility enforcement: `jsx-a11y` lint and axe-core checks in component tests
 - [x] Reserve route-conflicting workspace slugs (`login`, `register`, `workspaces`, and so on) in the shared slug schema, guarded by a web test that fails when a new top-level route is not reserved
-- [ ] Concrete services extending `DataService`: `AuthApi`, `WorkspaceApi`, `MemberApi`, with their hooks
-- [ ] Build `(auth)` routes: login, register (the invite route waits for pending invites and the email queue in Stage 5)
+- [x] Concrete services and hooks: `WorkspaceApi` and `MemberApi` extend `DataService`; `AuthApi` is a plain command client because authentication is not a CRUD resource
+- [x] Build `(auth)` routes: login, register (the invite route waits for pending invites and the email queue in Stage 5)
 - [ ] `AuthGate` that redirects unauthenticated users to `/login?next=`
 - [ ] Build the protected `(dashboard)/[workspaceSlug]` layout shell
 - [ ] Build the workspace switcher and the `/workspaces/new` page
