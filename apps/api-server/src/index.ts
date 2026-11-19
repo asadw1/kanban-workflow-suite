@@ -7,6 +7,8 @@
 import { createPrismaClient } from "database";
 import { buildApp } from "@/app";
 import { loadEnv } from "@/config/env";
+import { createRedisClient } from "@/infrastructure/redis-client";
+import { RedisReadinessCheck } from "@/infrastructure/redis-readiness-check";
 import { JoseAccessTokenService } from "@/security/access-token";
 import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { AuthService } from "@/services/auth.service";
@@ -21,6 +23,7 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 const env = loadEnv();
 const prisma = createPrismaClient(env.DATABASE_URL);
+const redis = createRedisClient(env.REDIS_URL);
 const accessTokens = new JoseAccessTokenService(env.JWT_SECRET, env.JWT_ACCESS_TTL_SECONDS);
 const auth = new AuthService({
   prisma,
@@ -31,16 +34,25 @@ const auth = new AuthService({
 });
 const workspaces = new WorkspaceService({ prisma, guard: new WorkspaceAccessService(prisma) });
 const app = await buildApp(env, {
-  readiness: new ReadinessService([new PrismaReadinessCheck(prisma)]),
+  readiness: new ReadinessService([
+    new PrismaReadinessCheck(prisma),
+    new RedisReadinessCheck(redis),
+  ]),
   auth,
   workspaces,
   accessTokens,
+  rateLimitRedis: redis,
 });
+
+// An unhandled `error` event would crash the process. Log instead: the client reconnects by
+// itself, the rate limiter fails open meanwhile, and readiness reports Redis as down.
+redis.on("error", (error) => app.log.error({ err: error }, "redis connection error"));
 
 const shutdown = createShutdownHandler({
   // Stop accepting requests before closing the database they depend on.
   tasks: [
     { name: "http server", close: () => app.close() },
+    { name: "redis", close: async () => void (await redis.quit()) },
     { name: "database", close: () => prisma.$disconnect() },
   ],
   timeoutMs: SHUTDOWN_TIMEOUT_MS,

@@ -18,6 +18,8 @@ import {
 import type { Env } from "@/config/env";
 import { createAuthenticate } from "@/middlewares/authenticate";
 import { registerErrorHandling } from "@/middlewares/error-handler";
+import { chainPreHandlers, registerRateLimit, type RateLimitRedis } from "@/middlewares/rate-limit";
+import { DEFAULT_RATE_LIMIT_POLICY, type RateLimitPolicy } from "@/security/rate-limit-policy";
 import type { AccessTokenService } from "@/security/access-token";
 import type { ReadinessService } from "@/services/readiness.service";
 
@@ -25,7 +27,8 @@ import type { ReadinessService } from "@/services/readiness.service";
 const REQUEST_ID_HEADER = "x-request-id";
 
 /** Only the configuration the app factory needs (Interface Segregation). */
-export type AppConfig = Pick<Env, "WEB_ORIGIN" | "LOG_LEVEL" | "NODE_ENV">;
+export type AppConfig = Pick<Env, "WEB_ORIGIN" | "LOG_LEVEL" | "NODE_ENV"> &
+  Partial<Pick<Env, "TRUST_PROXY">>;
 
 /** Collaborators injected into the app (Dependency Inversion). */
 export interface AppDependencies {
@@ -33,6 +36,10 @@ export interface AppDependencies {
   auth: AuthUseCases;
   workspaces: WorkspaceUseCases;
   accessTokens: AccessTokenService;
+  /** Shared Redis client backing the rate limiter; required so limits cannot be forgotten. */
+  rateLimitRedis: RateLimitRedis;
+  /** Budgets; defaults to {@link DEFAULT_RATE_LIMIT_POLICY}. */
+  rateLimitPolicy?: RateLimitPolicy;
 }
 
 /**
@@ -43,7 +50,8 @@ export interface AppDependencies {
  * @returns A ready (not yet listening) Fastify instance.
  * @throws Error if a plugin fails to register.
  * @sideEffects Registers CORS restricted to the web origin, security headers, request-id
- * propagation, cookie parsing, the central error handler, health routes and auth routes. Auth headers and cookies are redacted from logs.
+ * propagation, cookie parsing, Redis-backed rate limiting, the central error handler, health
+ * routes and auth routes. Auth headers and cookies are redacted from logs.
  */
 export async function buildApp(config: AppConfig, deps: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
@@ -56,6 +64,10 @@ export async function buildApp(config: AppConfig, deps: AppDependencies): Promis
     // services; otherwise mint one. It is a log field only, never trusted for authorization.
     requestIdHeader: REQUEST_ID_HEADER,
     genReqId: () => randomUUID(),
+    // Rate limits key on `request.ip`. Behind a load balancer that is the balancer's address
+    // unless the proxy is trusted, which would put every user in one bucket. Trusting it when
+    // no proxy is present would instead let clients spoof their IP, so it is opt-in.
+    trustProxy: config.TRUST_PROXY ?? false,
   });
 
   await app.register(helmet);
@@ -67,12 +79,17 @@ export async function buildApp(config: AppConfig, deps: AppDependencies): Promis
   });
 
   registerErrorHandling(app);
+  const policy = deps.rateLimitPolicy ?? DEFAULT_RATE_LIMIT_POLICY;
+  const userRateLimit = await registerRateLimit(app, { redis: deps.rateLimitRedis, policy });
   registerHealthRoutes(app, deps.readiness);
-  const authenticate = createAuthenticate(deps.accessTokens);
+  // Order matters: authenticate first (401s never spend a user's budget), then the per-user
+  // limiter, which reads the identity authenticate attached.
+  const authenticate = chainPreHandlers(createAuthenticate(deps.accessTokens), userRateLimit);
   registerAuthRoutes(app, {
     auth: deps.auth,
     authenticate,
     secureCookies: config.NODE_ENV === "production",
+    rateLimits: policy,
   });
   registerWorkspaceRoutes(app, { workspaces: deps.workspaces, authenticate });
 

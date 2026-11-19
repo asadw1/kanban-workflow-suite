@@ -19,6 +19,13 @@ describe("parseEnv", () => {
     expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
     expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(30);
     expect(env.REFRESH_REUSE_GRACE_SECONDS).toBe(10);
+    expect(env.TRUST_PROXY).toBe(false);
+  });
+
+  it("parses TRUST_PROXY as a strict boolean", () => {
+    expect(parseEnv({ ...valid, TRUST_PROXY: "true" }).TRUST_PROXY).toBe(true);
+    expect(parseEnv({ ...valid, TRUST_PROXY: "false" }).TRUST_PROXY).toBe(false);
+    expect(() => parseEnv({ ...valid, TRUST_PROXY: "yes" })).toThrow(/TRUST_PROXY/);
   });
 
   it("rejects an access token lifetime outside the allowed range", () => {

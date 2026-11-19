@@ -14,6 +14,7 @@ import {
 } from "shared-types";
 import { AppError } from "@/errors/app-error";
 import { requireAuth } from "@/middlewares/authenticate";
+import { routeRateLimit, type AuthRateLimits } from "@/security/rate-limit-policy";
 import type { AuthService, AuthSession } from "@/services/auth.service";
 
 /** The slice of {@link AuthService} the controller depends on (Interface Segregation). */
@@ -29,6 +30,8 @@ export interface AuthRouteOptions {
   authenticate: preHandlerAsyncHookHandler;
   /** Adds the `Secure` cookie flag; must be true outside local development. */
   secureCookies: boolean;
+  /** Per-IP budgets for the credential endpoints; required so a route cannot ship unlimited. */
+  rateLimits: AuthRateLimits;
 }
 
 const REFRESH_COOKIE = "refresh_token";
@@ -41,11 +44,11 @@ const COOKIE_PATH = "/auth";
  * @param options - Service, authentication hook and cookie policy.
  * @returns Nothing.
  * @throws ZodError (rendered as 400) for invalid bodies; AppError 401 for bad credentials or
- * refresh tokens, 409 for a taken email.
+ * refresh tokens, 409 for a taken email, 429 when a per-IP budget is exhausted.
  * @sideEffects Sets and clears the refresh-token cookie.
  */
 export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptions): void {
-  const { auth, authenticate, secureCookies } = options;
+  const { auth, authenticate, secureCookies, rateLimits: limits } = options;
 
   /** Writes the refresh cookie and builds the JSON body from a session. */
   const respondWithSession = (reply: FastifyReply, session: AuthSession): AuthResponse => {
@@ -62,17 +65,23 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
     return { accessToken: session.accessToken, user: session.user };
   };
 
-  app.post("/auth/register", async (request, reply) => {
-    const body = RegisterRequestSchema.parse(request.body);
-    return reply.status(201).send(respondWithSession(reply, await auth.register(body)));
-  });
+  // Credential endpoints opt in to strict per-IP throttling. It is a no-op unless the
+  // rate-limit plugin is registered, which `buildApp` always does.
+  app.post(
+    "/auth/register",
+    { config: routeRateLimit(limits.register) },
+    async (request, reply) => {
+      const body = RegisterRequestSchema.parse(request.body);
+      return reply.status(201).send(respondWithSession(reply, await auth.register(body)));
+    },
+  );
 
-  app.post("/auth/login", async (request, reply) => {
+  app.post("/auth/login", { config: routeRateLimit(limits.login) }, async (request, reply) => {
     const body = LoginRequestSchema.parse(request.body);
     return respondWithSession(reply, await auth.login(body));
   });
 
-  app.post("/auth/refresh", async (request, reply) => {
+  app.post("/auth/refresh", { config: routeRateLimit(limits.refresh) }, async (request, reply) => {
     const token = request.cookies[REFRESH_COOKIE];
     if (!token) {
       throw new AppError(401, "INVALID_REFRESH_TOKEN", "Refresh token is invalid or expired.");

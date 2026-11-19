@@ -9,8 +9,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ErrorResponseSchema } from "shared-types";
 import { buildApp } from "@/app";
 import { AppError } from "@/errors/app-error";
+import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { ReadinessService, type ReadinessCheck } from "@/services/readiness.service";
 import { createFakeAuth, createFakeWorkspaces, fakeAccessTokens } from "@/testing/auth-fakes";
+import { FakeRateLimitRedis } from "@/testing/fake-rate-limit-redis";
 
 const config = {
   WEB_ORIGIN: "http://localhost:3000",
@@ -28,13 +30,20 @@ const downCheck: ReadinessCheck = {
 
 let app: FastifyInstance;
 
-async function build(checks: ReadinessCheck[] = [upCheck]): Promise<FastifyInstance> {
-  app = await buildApp(config, {
-    readiness: new ReadinessService(checks),
-    auth: createFakeAuth(),
-    workspaces: createFakeWorkspaces(),
-    accessTokens: fakeAccessTokens,
-  });
+async function build(
+  checks: ReadinessCheck[] = [upCheck],
+  overrides: { redis?: FakeRateLimitRedis; trustProxy?: boolean } = {},
+): Promise<FastifyInstance> {
+  app = await buildApp(
+    { ...config, ...(overrides.trustProxy !== undefined && { TRUST_PROXY: overrides.trustProxy }) },
+    {
+      readiness: new ReadinessService(checks),
+      auth: createFakeAuth(),
+      workspaces: createFakeWorkspaces(),
+      accessTokens: fakeAccessTokens,
+      rateLimitRedis: overrides.redis ?? new FakeRateLimitRedis(),
+    },
+  );
   return app;
 }
 
@@ -140,5 +149,104 @@ describe("request ids and CORS", () => {
     // A fixed origin is always echoed as configured, so browsers on other origins are
     // blocked by the mismatch. It must never reflect the caller's origin or use a wildcard.
     expect(denied.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+  });
+});
+
+describe("rate limiting", () => {
+  const login = (instance: FastifyInstance, remoteAddress = "10.0.0.1", headers = {}) =>
+    instance.inject({
+      method: "POST",
+      url: "/auth/login",
+      remoteAddress,
+      headers,
+      payload: { email: "ada@example.com", password: "a-long-enough-password" },
+    });
+
+  it("throttles /auth/login per IP with the standard 429 body and Retry-After", async () => {
+    const instance = await build();
+    for (let i = 0; i < DEFAULT_RATE_LIMIT_POLICY.login.max; i += 1) {
+      expect((await login(instance)).statusCode).toBe(200);
+    }
+
+    const blocked = await login(instance);
+
+    expect(blocked.statusCode).toBe(429);
+    expect(ErrorResponseSchema.parse(blocked.json()).code).toBe("RATE_LIMITED");
+    expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+    // Another address has its own budget.
+    expect((await login(instance, "10.0.0.2")).statusCode).toBe(200);
+  });
+
+  it("throttles /auth/register and /auth/refresh on their own budgets", async () => {
+    const instance = await build();
+    const register = () =>
+      instance.inject({
+        method: "POST",
+        url: "/auth/register",
+        payload: { email: "ada@example.com", name: "Ada", password: "a-long-enough-password" },
+      });
+    for (let i = 0; i < DEFAULT_RATE_LIMIT_POLICY.register.max; i += 1) await register();
+    expect((await register()).statusCode).toBe(429);
+
+    const refresh = () =>
+      instance.inject({
+        method: "POST",
+        url: "/auth/refresh",
+        cookies: { refresh_token: "token" },
+      });
+    for (let i = 0; i < DEFAULT_RATE_LIMIT_POLICY.refresh.max; i += 1) await refresh();
+    expect((await refresh()).statusCode).toBe(429);
+    // Login was not touched by either.
+    expect((await login(instance)).statusCode).toBe(200);
+  });
+
+  it("throttles authenticated routes per user after a valid token", async () => {
+    const instance = await build();
+    const call = () =>
+      instance.inject({
+        method: "GET",
+        url: "/workspaces",
+        headers: { authorization: "Bearer valid" },
+      });
+    const { max } = DEFAULT_RATE_LIMIT_POLICY.authenticatedUser;
+    for (let i = 0; i < max; i += 1) expect((await call()).statusCode).toBe(200);
+    expect((await call()).statusCode).toBe(429);
+  });
+
+  it("never throttles health probes", async () => {
+    const instance = await build();
+    for (let i = 0; i < 50; i += 1) {
+      expect((await instance.inject({ method: "GET", url: "/health/live" })).statusCode).toBe(200);
+    }
+  });
+
+  it("keeps serving logins when Redis is down (fail open)", async () => {
+    const redis = new FakeRateLimitRedis();
+    redis.failing = true;
+    const instance = await build([upCheck], { redis });
+    for (let i = 0; i < DEFAULT_RATE_LIMIT_POLICY.login.max + 5; i += 1) {
+      expect((await login(instance)).statusCode).toBe(200);
+    }
+  });
+
+  it("ignores X-Forwarded-For unless the proxy is trusted", async () => {
+    const instance = await build();
+    for (let i = 0; i < DEFAULT_RATE_LIMIT_POLICY.login.max; i += 1) {
+      await login(instance, "10.0.0.1", { "x-forwarded-for": `203.0.113.${i}` });
+    }
+    // Spoofing a fresh forwarded address must not earn a fresh budget.
+    const spoofed = await login(instance, "10.0.0.1", { "x-forwarded-for": "198.51.100.9" });
+    expect(spoofed.statusCode).toBe(429);
+  });
+
+  it("uses the forwarded client address when the proxy is trusted", async () => {
+    const instance = await build([upCheck], { trustProxy: true });
+    for (let i = 0; i < DEFAULT_RATE_LIMIT_POLICY.login.max; i += 1) {
+      await login(instance, "10.0.0.1", { "x-forwarded-for": "203.0.113.7" });
+    }
+    const sameClient = await login(instance, "10.0.0.1", { "x-forwarded-for": "203.0.113.7" });
+    const otherClient = await login(instance, "10.0.0.1", { "x-forwarded-for": "203.0.113.8" });
+    expect(sameClient.statusCode).toBe(429);
+    expect(otherClient.statusCode).toBe(200);
   });
 });

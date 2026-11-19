@@ -12,16 +12,19 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "@/app";
 import { JoseAccessTokenService } from "@/security/access-token";
 import { ScryptPasswordHasher } from "@/security/password-hasher";
+import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { AuthService } from "@/services/auth.service";
 import { ReadinessService } from "@/services/readiness.service";
 import { WorkspaceAccessService } from "@/services/workspace-access.service";
 import { WorkspaceService } from "@/services/workspace.service";
+import { FakeRateLimitRedis } from "@/testing/fake-rate-limit-redis";
 
 const databaseUrl = process.env.DATABASE_URL;
 const run = randomBytes(4).toString("hex");
 /** Short grace window so the theft path can be exercised without a long sleep. */
 const REUSE_GRACE_MS = 300;
 const prisma = createPrismaClient(databaseUrl);
+const unlimited = { max: 1_000_000, timeWindowMs: DEFAULT_RATE_LIMIT_POLICY.login.timeWindowMs };
 
 let app: FastifyInstance;
 
@@ -65,6 +68,16 @@ describe.skipIf(!databaseUrl)("Stage 1 exit criteria (real PostgreSQL)", () => {
       {
         readiness: new ReadinessService([]),
         accessTokens,
+        // This suite targets PostgreSQL behaviour and issues many logins from one address, so
+        // it runs with an in-memory store and effectively unlimited budgets. The limiter itself
+        // is covered by rate-limit.integration.test.ts against real Redis.
+        rateLimitRedis: new FakeRateLimitRedis(),
+        rateLimitPolicy: {
+          login: unlimited,
+          register: unlimited,
+          refresh: unlimited,
+          authenticatedUser: unlimited,
+        },
         auth: new AuthService({
           prisma,
           hasher: new ScryptPasswordHasher({ N: 1024, r: 8, p: 1 }),

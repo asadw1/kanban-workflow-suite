@@ -24,6 +24,14 @@ const EnvSchema = z
     REFRESH_REUSE_GRACE_SECONDS: z.coerce.number().int().min(0).max(60).default(10),
     /** Browser origin allowed by CORS and the Socket.io handshake. */
     WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
+    /**
+     * Set to true only when the API runs behind a proxy or load balancer that overwrites
+     * `X-Forwarded-For`. It makes the per-IP rate limits use the real client address.
+     */
+    TRUST_PROXY: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
