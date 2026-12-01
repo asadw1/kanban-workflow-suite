@@ -260,6 +260,13 @@ These apply to all items below and are part of each stage's definition of done:
 - [ ] Implement `field:lock` claim and release
 - [ ] Implement reconnection recovery: invalidate and refetch board queries
 
+### Live workspace invites
+
+- [ ] Decide how to reach a user who is not yet in the workspace room (for example a server-joined `user:<id>` room), and amend the room rule in `CLAUDE.md` and the architecture document before building it
+- [ ] Emit a membership event, with its payload schema in `packages/shared-types`, after an invite commits, delivered only to the invited user's authenticated sockets
+- [ ] Refetch the workspace list on that event and after reconnecting, so a new workspace appears without reloading the page
+- [ ] Test that no other user receives the event, including across gateway instances
+
 ### Presence and locks
 
 - [ ] Store presence in Redis with heartbeat-refreshed TTLs
