@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useReturnFocus } from "@/shared/hooks/use-return-focus";
 
 /** Props for {@link ConfirmDialog}. */
 export interface ConfirmDialogProps {
@@ -55,9 +56,10 @@ export function ConfirmDialog({
   destructive = false,
   isPending = false,
 }: ConfirmDialogProps) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

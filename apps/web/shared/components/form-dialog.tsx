@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useReturnFocus } from "@/shared/hooks/use-return-focus";
 
 /** Props for {@link FormDialog}. */
 export interface FormDialogProps {
@@ -43,7 +44,7 @@ export interface FormDialogProps {
  * Renders a modal containing a form.
  *
  * Using a real `<form>` means Enter submits from any field and assistive technology announces a
- * form region. Radix traps focus inside while open and restores it to the trigger on close.
+ * form region. Radix traps focus inside while open; focus returns to the opener on close.
  *
  * @param props - See {@link FormDialogProps}.
  * @returns The dialog element.
@@ -59,6 +60,7 @@ export function FormDialog({
   cancelLabel = "Cancel",
   isPending = false,
 }: FormDialogProps) {
+  const returnFocus = useReturnFocus();
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     // Stop the browser's native navigation; the caller validates and submits through JS.
     event.preventDefault();
@@ -67,7 +69,7 @@ export function FormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent {...returnFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
