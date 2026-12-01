@@ -177,16 +177,15 @@ pnpm install
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` in both `apps/web` and `apps/api-server`:
+Each app and the database package reads its own env file. Create all three from their examples; the defaults work with the Docker Compose services below.
 
 ```bash
-# Workspace Environment Variables (.env)
-DATABASE_URL="postgresql://prisma:prisma@localhost:5432/kanban_db?schema=public"
-REDIS_URL="redis://localhost:6379"
-JWT_SECRET="your-super-secret-jwt-key"
-NEXT_PUBLIC_SOCKET_URL="http://localhost:4000"
-NEXT_PUBLIC_API_URL="http://localhost:3000/api"
+cp apps/web/.env.example apps/web/.env.local
+cp apps/api-server/.env.example apps/api-server/.env
+cp packages/database/.env.example packages/database/.env
 ```
+
+`pnpm build` also needs `apps/web/.env.local` (or the same `NEXT_PUBLIC_*` variables in the shell): the web app validates them at build time. Replace `JWT_SECRET` outside local development.
 
 ### 3. Spin Up Local Infrastructure
 
@@ -199,13 +198,13 @@ docker-compose up -d
 ### 4. Run Prisma Migrations & Seed Data
 
 ```bash
-pnpm --filter database db:push
+pnpm --filter database exec prisma migrate deploy
 pnpm --filter database db:seed
 ```
 
 ### 5. Start Development Servers
 
-Run frontend, Node.js API server, and queue worker concurrently:
+Run the frontend and the Node.js API server concurrently (the queue worker arrives with the automation stage):
 
 ```bash
 pnpm dev
@@ -214,8 +213,7 @@ pnpm dev
 The applications will be accessible at:
 
 - **Next.js Frontend:** `http://localhost:3000`
-- **Node.js API & WebSockets:** `http://localhost:4000`
-- **BullMQ Queue Dashboard:** `http://localhost:4000/queues`
+- **Node.js API:** `http://localhost:4000`
 
 ---
 
