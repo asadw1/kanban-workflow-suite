@@ -15,6 +15,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { commandFilter } from "@/shared/utils/command-filter";
 
 /** The part of a command the palette renders. */
 export interface PaletteCommand {
@@ -61,6 +62,7 @@ export function CommandPalette({ open, onOpenChange, commands, onRun }: CommandP
       title="Command palette"
       description="Search for a command, then press Enter to run it."
       label="Search commands"
+      filter={commandFilter}
     >
       <CommandInput placeholder="Type a command or search…" />
       <CommandList>

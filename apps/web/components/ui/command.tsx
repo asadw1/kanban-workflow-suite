@@ -35,6 +35,7 @@ function CommandDialog({
   title = "Command Palette",
   description = "Search for a command to run...",
   label,
+  filter,
   children,
   className,
   showCloseButton = true,
@@ -46,6 +47,8 @@ function CommandDialog({
   label?: string;
   className?: string;
   showCloseButton?: boolean;
+  /** Replaces cmdk's fuzzy scoring; 0 hides an item. */
+  filter?: React.ComponentProps<typeof CommandPrimitive>["filter"];
 }) {
   return (
     <Dialog {...props}>
@@ -59,6 +62,7 @@ function CommandDialog({
       >
         <Command
           label={label ?? title}
+          filter={filter}
           className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
         >
           {children}
