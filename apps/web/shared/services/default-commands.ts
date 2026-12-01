@@ -43,6 +43,21 @@ export const workspaceNavigationCommands: CommandProvider = ({ currentWorkspace,
       ]
     : [];
 
+/** The open workspace's member roster, offered only when the API says the caller may see it. */
+export const workspaceMemberCommands: CommandProvider = ({ currentWorkspace, navigate }) =>
+  currentWorkspace
+    ? [
+        {
+          id: "workspace.members",
+          label: "View members",
+          group: "Navigation",
+          keywords: ["people", "team", "invite", "roles", "settings"],
+          capability: "members.view",
+          run: () => navigate(routes.workspaceMembers(currentWorkspace.slug)),
+        },
+      ]
+    : [];
+
 /** One "Switch to ..." command per workspace the user belongs to, except the open one. */
 export const workspaceSwitchCommands: CommandProvider = ({
   workspaces,
@@ -63,5 +78,6 @@ export const workspaceSwitchCommands: CommandProvider = ({
 export const defaultCommandRegistry = new CommandRegistry([
   globalNavigationCommands,
   workspaceNavigationCommands,
+  workspaceMemberCommands,
   workspaceSwitchCommands,
 ]);

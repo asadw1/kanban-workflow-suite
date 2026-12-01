@@ -9,6 +9,7 @@ import { makeWorkspace } from "@/shared/testing/fixtures";
 import {
   defaultCommandRegistry,
   globalNavigationCommands,
+  workspaceMemberCommands,
   workspaceNavigationCommands,
   workspaceSwitchCommands,
 } from "@/shared/services/default-commands";
@@ -49,6 +50,20 @@ describe("workspaceNavigationCommands", () => {
   });
 });
 
+describe("workspaceMemberCommands", () => {
+  it("offers nothing outside a workspace", () => {
+    expect(workspaceMemberCommands(base())).toEqual([]);
+  });
+
+  it("opens the members page of the open workspace", () => {
+    const ctx = { ...base(), currentWorkspace: acme };
+    const [members] = workspaceMemberCommands(ctx);
+    expect(members?.capability).toBe("members.view");
+    members?.run();
+    expect(ctx.navigate).toHaveBeenCalledWith("/acme/settings/members");
+  });
+});
+
 describe("workspaceSwitchCommands", () => {
   it("offers every workspace when none is open", () => {
     const commands = workspaceSwitchCommands(base());
@@ -77,7 +92,14 @@ describe("defaultCommandRegistry", () => {
       "nav.home",
       "nav.newWorkspace",
       "workspace.overview",
+      "workspace.members",
       "workspace.switch.w2",
     ]);
+  });
+
+  it("hides the members command without the capability", () => {
+    const currentWorkspace = makeWorkspace({ capabilities: ["workspace.view"] });
+    const ids = defaultCommandRegistry.resolve({ ...base(), currentWorkspace }).map((c) => c.id);
+    expect(ids).not.toContain("workspace.members");
   });
 });
