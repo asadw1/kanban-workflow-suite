@@ -37,7 +37,8 @@ export interface ChangeMemberRoleVariables {
  *
  * @param workspaceId - Workspace id.
  * @param query - Cursor pagination parameters.
- * @returns The query for one page of members.
+ * @returns The query for one page of members. While another page of the same workspace loads,
+ * the previous page stays in `data` and `isPlaceholderData` is true.
  * @throws Error outside `AppProviders`.
  */
 export function useMembers(
@@ -50,6 +51,10 @@ export function useMembers(
     queryKey: queryKeys.workspaces.members(workspaceId, query),
     queryFn: () => members.list(workspaceId, query),
     enabled: signedIn,
+    // Keeps the table (and keyboard focus) in place while paging. Restricted to the same
+    // workspace so one tenant's roster is never shown under another's page.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === workspaceId ? previous : undefined,
   });
 }
 

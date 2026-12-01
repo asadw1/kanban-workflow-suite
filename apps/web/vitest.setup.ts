@@ -31,6 +31,9 @@ vi.stubGlobal(
   },
 );
 Element.prototype.scrollIntoView = () => undefined;
+// Radix Select captures the pointer when opening; jsdom has no pointer capture.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.releasePointerCapture = () => undefined;
 
 afterEach(() => {
   cleanup();
