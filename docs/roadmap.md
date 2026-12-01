@@ -172,14 +172,14 @@ These apply to all items below and are part of each stage's definition of done:
 - [x] Build the protected `(dashboard)/[workspaceSlug]` layout shell: app frame with skip link, workspace boundary (loading, not found, retry) and landing page
 - [x] Build the workspace switcher and the `/workspaces/new` page
 - [x] Build the command palette shell (`Cmd+K`) with a permission-filtered `commandRegistry` and navigation commands (providers are the extension point; capabilities come from the map shared with the API)
-- [ ] Build the members settings page with the invite dialog and role change
+- [x] Build the members settings page with the invite dialog and role change
 
 ### Exit criteria
 
 - [x] A new user can register, create a workspace, and invite a member
 - [x] Negative tests exist for every role and endpoint pair
 - [x] A cross-tenant access attempt is rejected and tested
-- [ ] `pnpm dev`, `pnpm build`, `pnpm lint`, and `pnpm test` all pass from a clean clone
+- [x] `pnpm dev`, `pnpm build`, `pnpm lint`, and `pnpm test` all pass from a clean clone (after the README environment setup)
 
 ---
 
