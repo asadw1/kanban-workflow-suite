@@ -1,12 +1,14 @@
 /**
  * @file seed.ts
  * @description Entry point for `pnpm --filter database db:seed`. Creates a mock workspace with one
- * member in every role, a board, columns and cards for development and test environments only.
+ * sign-in capable member in every role, a board, columns and cards, for local development and
+ * test databases only.
  *
  * The script is idempotent: it replaces the demo workspace (identified by its slug) on every run,
  * so repeated runs converge on the same data instead of piling up duplicates.
  */
 import { createPrismaClient, Priority, Role, type PrismaClient } from "../src/index";
+import { assertSafeToSeed, DEMO_MEMBERS, DEMO_PASSWORD_HASH } from "./demo-accounts";
 
 /** Slug that identifies the demo tenant; the only workspace this script ever deletes. */
 const DEMO_WORKSPACE_SLUG = "demo-workspace";
@@ -30,14 +32,6 @@ function rankAt(index: number): string {
   return rank;
 }
 
-/** One demo user per role, so RBAC can be exercised by logging in as each of them. */
-const DEMO_MEMBERS: ReadonlyArray<{ email: string; name: string; role: Role }> = [
-  { email: "owner@demo.test", name: "Olivia Owner", role: Role.OWNER },
-  { email: "admin@demo.test", name: "Adam Admin", role: Role.ADMIN },
-  { email: "member@demo.test", name: "Maya Member", role: Role.MEMBER },
-  { email: "viewer@demo.test", name: "Victor Viewer", role: Role.VIEWER },
-];
-
 /** Column titles and the card titles seeded into each, in display order. */
 const DEMO_COLUMNS: ReadonlyArray<{ title: string; cards: readonly string[] }> = [
   { title: "To Do", cards: ["Draft project brief", "Set up CI", "Design login screen"] },
@@ -54,8 +48,8 @@ const DEMO_COLUMNS: ReadonlyArray<{ title: string; cards: readonly string[] }> =
  * @returns Resolves when the transaction commits.
  * @throws Prisma errors if the database is unreachable or the schema has not been migrated.
  * @remarks Side effects: deletes the existing demo workspace (cascading to its boards, columns,
- * cards and memberships) and upserts the demo users by email. Users are kept across runs because
- * `Card.creatorId` restricts user deletion.
+ * cards and memberships) and upserts the demo users by email, resetting their name and password.
+ * Users are kept across runs because `Card.creatorId` restricts user deletion.
  */
 export async function seed(prisma: PrismaClient): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -65,8 +59,8 @@ export async function seed(prisma: PrismaClient): Promise<void> {
       DEMO_MEMBERS.map((member) =>
         tx.user.upsert({
           where: { email: member.email },
-          update: { name: member.name },
-          create: { email: member.email, name: member.name },
+          update: { name: member.name, passwordHash: DEMO_PASSWORD_HASH },
+          create: { email: member.email, name: member.name, passwordHash: DEMO_PASSWORD_HASH },
         }),
       ),
     );
@@ -111,18 +105,13 @@ export async function seed(prisma: PrismaClient): Promise<void> {
 }
 
 /**
- * Script entry: guards against production, seeds, and always disconnects the client.
+ * Script entry: refuses non-local databases, seeds, and always disconnects the client.
  *
- * @throws If `NODE_ENV` is `production` or `DATABASE_URL` is not set.
+ * @throws If {@link assertSafeToSeed} rejects the environment, or seeding fails.
  */
 async function main(): Promise<void> {
   // Seed data must never reach a real tenant database (see docs/database-design.md §10).
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("Refusing to seed: NODE_ENV is production.");
-  }
-  if (!process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is not set; copy apps/api-server/.env.example and export it.");
-  }
+  assertSafeToSeed(process.env);
 
   const prisma = createPrismaClient();
   try {

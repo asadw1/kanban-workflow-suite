@@ -213,7 +213,7 @@ Each addition should be justified against a real query plan before merging.
 - Local development may use `db:push` for rapid iteration.
 - Shared environments use reviewed migrations created with `db:migrate`. Migrations are committed to the repository.
 - Migrations must be backward compatible with the previously deployed application version, using an expand-then-contract approach for destructive changes (add new, migrate data, switch code, remove old).
-- Seed data (`db:seed`) creates a mock workspace for development and test environments only.
+- Seed data (`db:seed`) creates a mock workspace for development and test environments only. Its accounts have a public password, so the script refuses to run unless `DATABASE_URL` points to the local machine.
 
 ---
 

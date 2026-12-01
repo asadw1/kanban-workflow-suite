@@ -202,6 +202,17 @@ pnpm --filter database exec prisma migrate deploy
 pnpm --filter database db:seed
 ```
 
+The seed creates a demo workspace (`/demo-workspace`) with one sign-in for each role. All four use the password `Local-demo-pass-1!`.
+
+| Email               | Role   |
+| ------------------- | ------ |
+| `olive@example.com` | Owner  |
+| `ada@example.com`   | Admin  |
+| `max@example.com`   | Member |
+| `vera@example.com`  | Viewer |
+
+Because that password is public, the seed only runs against a database on your own machine. Running it again replaces the demo workspace and resets these four accounts.
+
 ### 5. Start Development Servers
 
 Run the frontend and the Node.js API server concurrently (the queue worker arrives with the automation stage):
