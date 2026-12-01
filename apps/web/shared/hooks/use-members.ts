@@ -1,7 +1,8 @@
 /**
  * @file use-members.ts
  * @description Hooks for workspace membership: the paginated member list, inviting a member and
- * changing a role. Mutations refetch the member lists of the one workspace they changed.
+ * changing a role. An invite refetches that workspace's member lists; a role change refetches
+ * every workspace query, because it can also alter the permissions the API reports.
  */
 "use client";
 
@@ -79,8 +80,10 @@ export function useInviteMember(
  * @param workspaceId - Workspace the member belongs to.
  * @returns A mutation; `mutate({ memberId, input })`.
  * @throws Error outside `AppProviders`.
- * @sideEffects Invalidates that workspace's member lists. The server enforces who may change
- * which role; the UI only hides controls. Errors surface as `ApiError` (for example 403).
+ * @sideEffects Once the request settles, invalidates every workspace query (member lists and
+ * the DTOs carrying `capabilities`); the mutation stays pending until the refetch finishes. The
+ * server enforces who may change which role; the UI only hides controls. Errors surface as
+ * `ApiError` (for example 403).
  */
 export function useChangeMemberRole(
   workspaceId: string,
@@ -90,7 +93,7 @@ export function useChangeMemberRole(
   return useMutation({
     mutationFn: ({ memberId, input }: ChangeMemberRoleVariables) =>
       members.changeRole(workspaceId, memberId, input),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.allMembers(workspaceId) }),
+    // Also on failure: a refusal usually means the cached roster or capabilities are stale.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces.all }),
   });
 }

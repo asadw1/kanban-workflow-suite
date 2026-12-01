@@ -1,7 +1,7 @@
 /**
  * @file use-members.test.tsx
  * @description Tests the membership hooks: list gating, invite and role-change requests, and
- * that each mutation refetches only the affected workspace's member lists.
+ * the queries each mutation refetches.
  */
 import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -85,7 +85,7 @@ describe("useInviteMember", () => {
 });
 
 describe("useChangeMemberRole", () => {
-  it("patches the membership and invalidates the member lists", async () => {
+  it("patches the membership and invalidates members and capabilities", async () => {
     const { services, requests } = signedIn({
       "PATCH /workspaces/w1/members/m1": { ...member, role: "ADMIN" },
     });
@@ -94,7 +94,7 @@ describe("useChangeMemberRole", () => {
       services,
     );
     queryClient.setQueryData(queryKeys.workspaces.members("w1", page), { items: [member] });
-    queryClient.setQueryData(queryKeys.workspaces.members("w2", page), { items: [] });
+    queryClient.setQueryData(queryKeys.workspaces.bySlug("acme"), {});
 
     await act(() => result.current.mutateAsync({ memberId: "m1", input: { role: "ADMIN" } }));
 
@@ -102,9 +102,9 @@ describe("useChangeMemberRole", () => {
     expect(queryClient.getQueryState(queryKeys.workspaces.members("w1", page))?.isInvalidated).toBe(
       true,
     );
-    // Another workspace's cached members are not affected.
-    expect(queryClient.getQueryState(queryKeys.workspaces.members("w2", page))?.isInvalidated).toBe(
-      false,
+    // The cached workspace carries `capabilities`, so it must be refetched too.
+    expect(queryClient.getQueryState(queryKeys.workspaces.bySlug("acme"))?.isInvalidated).toBe(
+      true,
     );
   });
 
@@ -114,10 +114,17 @@ describe("useChangeMemberRole", () => {
         throw new ApiError(403, "FORBIDDEN", "Only the owner can change an admin.");
       },
     });
-    const { result } = renderHookWithServices(() => useChangeMemberRole("w1"), services);
+    const { result, queryClient } = renderHookWithServices(
+      () => useChangeMemberRole("w1"),
+      services,
+    );
+    queryClient.setQueryData(queryKeys.workspaces.bySlug("acme"), {});
 
     act(() => result.current.mutate({ memberId: "m1", input: { role: "MEMBER" } }));
 
     await waitFor(() => expect(result.current.error?.code).toBe("FORBIDDEN"));
+    expect(queryClient.getQueryState(queryKeys.workspaces.bySlug("acme"))?.isInvalidated).toBe(
+      true,
+    );
   });
 });
