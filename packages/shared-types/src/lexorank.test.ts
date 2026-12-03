@@ -7,13 +7,16 @@ import { describe, expect, it } from "vitest";
 import {
   LexorankError,
   MAX_RANK_LENGTH,
+  REBALANCE_THRESHOLD_LENGTH,
   compareRanks,
   isValidRank,
+  needsRebalance,
   rankAfter,
   rankBefore,
   rankBetween,
   rankInitial,
   rankSchema,
+  spreadRanks,
 } from "./lexorank";
 
 /** Small deterministic PRNG so a failing randomized run can be reproduced. */
@@ -141,4 +144,42 @@ describe("randomized insertion", () => {
       first = before;
     }
   });
+});
+
+describe("needsRebalance", () => {
+  it("flags only ranks longer than the threshold", () => {
+    expect(needsRebalance("a".repeat(REBALANCE_THRESHOLD_LENGTH))).toBe(false);
+    expect(needsRebalance("a".repeat(REBALANCE_THRESHOLD_LENGTH + 1))).toBe(true);
+  });
+});
+
+describe("spreadRanks", () => {
+  it("returns nothing for zero and rejects bad counts", () => {
+    expect(spreadRanks(0)).toEqual([]);
+    expect(() => spreadRanks(-1)).toThrow(LexorankError);
+    expect(() => spreadRanks(1.5)).toThrow(LexorankError);
+    expect(() => spreadRanks(Number.NaN)).toThrow(LexorankError);
+  });
+
+  it("is deterministic so a retried rebalance writes the same values", () => {
+    expect(spreadRanks(10)).toEqual(spreadRanks(10));
+  });
+
+  it.each([1, 2, 3, 35, 36, 37, 500, 1296, 5000])(
+    "yields %i valid, ascending, unique ranks with room between them",
+    (count) => {
+      const ranks = spreadRanks(count);
+      expect(ranks).toHaveLength(count);
+      expect(ranks.every(isValidRank)).toBe(true);
+      expect(ranks).toEqual([...ranks].sort(compareRanks));
+      expect(new Set(ranks).size).toBe(count);
+      // Every neighbouring pair, and both ends, can still take a midpoint insert.
+      for (let i = 0; i <= count; i += 1) {
+        const lower = i === 0 ? null : (ranks[i - 1] as string);
+        const upper = i === count ? null : (ranks[i] as string);
+        expect(isValidRank(rankBetween(lower, upper))).toBe(true);
+      }
+      expect(ranks.every((rank) => !needsRebalance(rank))).toBe(true);
+    },
+  );
 });

@@ -183,3 +183,59 @@ export function rankBefore(rank: string): string {
 export function rankAfter(rank: string): string {
   return rankBetween(rank, null);
 }
+
+/**
+ * Length above which a rank is considered too long. The server schedules a rebalance of the
+ * affected parent once a stored rank passes it, well before {@link MAX_RANK_LENGTH} is reached,
+ * so a hot gap is repaired in the background instead of ever becoming unusable.
+ */
+export const REBALANCE_THRESHOLD_LENGTH = 32;
+
+/**
+ * Tells whether a stored rank has grown long enough to warrant rebalancing its siblings.
+ *
+ * @param rank - A valid rank.
+ * @returns True when it is longer than {@link REBALANCE_THRESHOLD_LENGTH}.
+ */
+export function needsRebalance(rank: string): boolean {
+  return rank.length > REBALANCE_THRESHOLD_LENGTH;
+}
+
+/** Minimum spacing, in units of the last digit, left between neighbouring spread ranks. */
+const MIN_SPREAD_GAP = BigInt(BASE) ** 2n;
+
+/**
+ * Generates `count` evenly spread, strictly ascending ranks, used to rewrite a parent's children
+ * when it is rebalanced. The ranks are short and leave wide gaps, so many midpoint inserts fit
+ * before the next rebalance.
+ *
+ * Deterministic: the same count always yields the same ranks, which keeps rebalancing jobs
+ * idempotent (a retried job writes the values the first attempt did).
+ *
+ * @param count - How many ranks to produce; 0 yields an empty list.
+ * @returns `count` valid ranks in ascending order.
+ * @throws LexorankError when `count` is not a non-negative safe integer.
+ */
+export function spreadRanks(count: number): string[] {
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new LexorankError(`Cannot spread ${count} ranks.`);
+  }
+  if (count === 0) return [];
+
+  // Smallest digit count whose range leaves MIN_SPREAD_GAP between each pair of ranks.
+  const slots = BigInt(count) + 1n;
+  let length = 1;
+  let range = BigInt(BASE);
+  while (range / slots < MIN_SPREAD_GAP) {
+    length += 1;
+    range *= BigInt(BASE);
+  }
+  const step = range / slots;
+
+  return Array.from({ length: count }, (_, index) => {
+    const value = step * BigInt(index + 1);
+    // Fixed-width digits keep numeric order equal to string order; trailing zeros are the same
+    // fraction as the shorter string, so they are dropped to satisfy the rank invariant.
+    return value.toString(BASE).padStart(length, ZERO).replace(/0+$/, "");
+  });
+}
