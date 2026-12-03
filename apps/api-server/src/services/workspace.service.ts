@@ -19,6 +19,7 @@ import type {
 } from "shared-types";
 import { AppError } from "@/errors/app-error";
 import type { CapabilityPolicy } from "@/security/capability-policy";
+import { toPage } from "@/services/page";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
 /** Subset of Prisma the service needs. */
@@ -38,21 +39,6 @@ export interface WorkspaceServiceDeps {
 /** True for Prisma unique-constraint violations. */
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
-/**
- * Slices a `limit + 1` fetch into a page. Fetching one extra row tells us whether another page
- * exists without a separate COUNT query.
- */
-function toPage<T extends { id: string }, R>(
-  rows: T[],
-  limit: number,
-  map: (row: T) => R,
-): Page<R> {
-  const hasMore = rows.length > limit;
-  const items = rows.slice(0, limit);
-  const last = items[items.length - 1];
-  return { items: items.map(map), nextCursor: hasMore && last ? last.id : null };
 }
 
 /** Workspace and membership use cases. */
