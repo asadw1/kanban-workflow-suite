@@ -197,12 +197,16 @@ These apply to all items below and are part of each stage's definition of done:
 - [x] Implement the matching server-side validation and collision handling (`OrderingService`: rejects malformed ranks, re-ranks only the moved item on a collision, answers 409 `POSITION_CONFLICT` when a gap is exhausted)
 - [ ] Implement rebalancing for a parent's children when no midpoint exists or keys grow too long
   - [x] `spreadRanks`, the 32-character threshold and `RebalanceService`, behind the `RankStore` and `RebalanceScheduler` ports
-  - [ ] Prisma `RankStore` (row-locking respread) and the BullMQ scheduler, worker and entry point; these land with the board services so they can be tested against real tables
+  - [x] Prisma `RankStore` (row-locking respread, one `UPDATE ... unnest` statement), with a logging scheduler as a stand-in. Its SQL is exercised by `boards.integration.test.ts`, which needs a local database
+  - [ ] BullMQ scheduler, worker and entry point (replaces `LoggingRebalanceScheduler`)
 - [ ] Unit-test boundaries: empty list, single item, adjacent keys, repeated insertion in one gap
 
 ### API
 
 - [ ] CRUD endpoints for boards, columns, and cards, all workspace-scoped
+  - [x] Boards: list, get, create (appended at the end), rename, move (`PUT .../position`) and delete, with `boards.*` capabilities (delete needs ADMIN)
+  - [ ] Columns
+  - [ ] Cards
 - [ ] Move endpoint that accepts only the moved item's new `position`
 - [ ] Paginated card queries and a board-load endpoint
 - [ ] Optimistic concurrency check on card writes using `updatedAt`
