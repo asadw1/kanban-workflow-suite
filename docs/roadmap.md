@@ -194,8 +194,10 @@ These apply to all items below and are part of each stage's definition of done:
 ### Ordering
 
 - [x] Implement the Lexorank utilities in `packages/shared-types` so the client and server share one algorithm (`rankBetween`, `rankBefore`, `rankAfter`, `rankInitial`, `compareRanks`, `rankSchema`)
-- [ ] Implement the matching server-side validation and collision handling
+- [x] Implement the matching server-side validation and collision handling (`OrderingService`: rejects malformed ranks, re-ranks only the moved item on a collision, answers 409 `POSITION_CONFLICT` when a gap is exhausted)
 - [ ] Implement rebalancing for a parent's children when no midpoint exists or keys grow too long
+  - [x] `spreadRanks`, the 32-character threshold and `RebalanceService`, behind the `RankStore` and `RebalanceScheduler` ports
+  - [ ] Prisma `RankStore` (row-locking respread) and the BullMQ scheduler, worker and entry point; these land with the board services so they can be tested against real tables
 - [ ] Unit-test boundaries: empty list, single item, adjacent keys, repeated insertion in one gap
 
 ### API
