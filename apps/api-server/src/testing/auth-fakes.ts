@@ -37,7 +37,16 @@ export function createFakeWorkspaces() {
     name: "Acme",
     slug: "acme",
     role: "OWNER",
-    capabilities: ["workspace.view", "members.view", "members.invite", "members.changeRole"],
+    capabilities: [
+      "workspace.view",
+      "members.view",
+      "members.invite",
+      "members.changeRole",
+      "boards.view",
+      "boards.create",
+      "boards.edit",
+      "boards.delete",
+    ],
     assignableRoles: ["ADMIN", "MEMBER", "VIEWER"],
   };
   const member = {

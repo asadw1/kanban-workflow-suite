@@ -22,8 +22,18 @@ const ALL_CAPABILITIES: Capability[] = [
   "members.view",
   "members.invite",
   "members.changeRole",
+  "boards.view",
+  "boards.create",
+  "boards.edit",
+  "boards.delete",
 ];
-const READ_ONLY: Capability[] = ["workspace.view", "members.view"];
+const MEMBER_CAPABILITIES: Capability[] = [
+  "workspace.view",
+  "members.view",
+  "boards.view",
+  "boards.create",
+  "boards.edit",
+];
 const bob = { id: "u_bob", name: "Bob", email: "bob@example.com", avatarUrl: null };
 
 /** Builds a service whose guard resolves to `role` (or rejects like a non-member). */
@@ -117,7 +127,7 @@ describe("listForUser", () => {
       name: "W1",
       slug: "w-1",
       role: "MEMBER",
-      capabilities: READ_ONLY,
+      capabilities: MEMBER_CAPABILITIES,
       assignableRoles: [],
     });
     expect(result.nextCursor).toBe("m2");
@@ -149,7 +159,7 @@ describe("get", () => {
       name: "Acme",
       slug: "acme",
       role: "MEMBER",
-      capabilities: READ_ONLY,
+      capabilities: MEMBER_CAPABILITIES,
       assignableRoles: [],
     });
   });

@@ -123,6 +123,10 @@ describe("workspace DTO permissions", () => {
       "members.view",
       "members.invite",
       "members.changeRole",
+      "boards.view",
+      "boards.create",
+      "boards.edit",
+      "boards.delete",
     ]);
   });
 });

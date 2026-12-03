@@ -42,6 +42,12 @@ const MINIMUM_ROLE: Readonly<Record<Capability, Role>> = {
   "members.view": "VIEWER",
   "members.invite": "ADMIN",
   "members.changeRole": "ADMIN",
+  // Boards: anyone reads, contributors shape the work, only admins destroy it (deleting a board
+  // cascades to every column and card, so it is not a contributor action).
+  "boards.view": "VIEWER",
+  "boards.create": "MEMBER",
+  "boards.edit": "MEMBER",
+  "boards.delete": "ADMIN",
 };
 
 /** Capability names in a fixed order, so DTOs are deterministic. */

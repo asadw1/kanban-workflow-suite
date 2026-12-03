@@ -27,6 +27,14 @@ export const CapabilitySchema = z.enum([
   "members.invite",
   /** Change a member's role. */
   "members.changeRole",
+  /** See the boards of a workspace. */
+  "boards.view",
+  /** Create a board. */
+  "boards.create",
+  /** Rename or reorder a board. */
+  "boards.edit",
+  /** Delete a board together with its columns and cards. */
+  "boards.delete",
 ]);
 
 /** Name of a guarded action, inferred from {@link CapabilitySchema}. */

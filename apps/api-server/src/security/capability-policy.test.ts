@@ -25,6 +25,13 @@ describe("minimumRole", () => {
     expect(policy.minimumRole("workspace.view")).toBe("VIEWER");
     expect(policy.minimumRole("members.view")).toBe("VIEWER");
   });
+
+  it("lets viewers see boards, members shape them and only admins delete them", () => {
+    expect(policy.minimumRole("boards.view")).toBe("VIEWER");
+    expect(policy.minimumRole("boards.create")).toBe("MEMBER");
+    expect(policy.minimumRole("boards.edit")).toBe("MEMBER");
+    expect(policy.minimumRole("boards.delete")).toBe("ADMIN");
+  });
 });
 
 describe("capabilitiesFor", () => {
@@ -35,9 +42,22 @@ describe("capabilitiesFor", () => {
     }
   });
 
-  it("gives viewers and members read-only capabilities", () => {
-    expect(policy.capabilitiesFor("VIEWER")).toEqual(["workspace.view", "members.view"]);
-    expect(policy.capabilitiesFor("MEMBER")).toEqual(["workspace.view", "members.view"]);
+  it("gives viewers read-only capabilities", () => {
+    expect(policy.capabilitiesFor("VIEWER")).toEqual([
+      "workspace.view",
+      "members.view",
+      "boards.view",
+    ]);
+  });
+
+  it("lets members work on boards but not administer members or delete boards", () => {
+    expect(policy.capabilitiesFor("MEMBER")).toEqual([
+      "workspace.view",
+      "members.view",
+      "boards.view",
+      "boards.create",
+      "boards.edit",
+    ]);
   });
 
   it("gives admins and owners every capability", () => {

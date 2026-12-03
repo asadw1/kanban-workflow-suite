@@ -13,14 +13,25 @@ interface Access {
   assignableRoles: AssignableRole[];
 }
 
-const READ: Capability[] = ["workspace.view", "members.view"];
-const ADMINISTER: Capability[] = [...READ, "members.invite", "members.changeRole"];
+const READ: Capability[] = ["workspace.view", "members.view", "boards.view"];
+const CONTRIBUTE: Capability[] = [...READ, "boards.create", "boards.edit"];
+// Same order the API reports: member administration sits before the board capabilities.
+const ADMINISTER: Capability[] = [
+  "workspace.view",
+  "members.view",
+  "members.invite",
+  "members.changeRole",
+  "boards.view",
+  "boards.create",
+  "boards.edit",
+  "boards.delete",
+];
 
 /** Access as the API reports it for each role. */
 export const ACCESS_BY_ROLE: Readonly<Record<Role, Access>> = {
   OWNER: { capabilities: ADMINISTER, assignableRoles: ["ADMIN", "MEMBER", "VIEWER"] },
   ADMIN: { capabilities: ADMINISTER, assignableRoles: ["MEMBER", "VIEWER"] },
-  MEMBER: { capabilities: READ, assignableRoles: [] },
+  MEMBER: { capabilities: CONTRIBUTE, assignableRoles: [] },
   VIEWER: { capabilities: READ, assignableRoles: [] },
 };
 
