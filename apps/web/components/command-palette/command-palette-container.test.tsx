@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeWorkspace } from "@/shared/testing/fixtures";
 import { CommandPaletteContainer } from "@/components/command-palette/command-palette-container";
+import { queryKeys } from "@/shared/services/query-keys";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import {
   createFakeNavigator,
@@ -97,6 +98,29 @@ describe("CommandPaletteContainer", () => {
     await userEvent.type(screen.getByRole("combobox"), "beta{Enter}");
 
     expect(navigator.calls).toEqual([{ method: "push", path: "/beta" }]);
+  });
+
+  it("refetches a stale workspace list when the palette opens", async () => {
+    const { requests, queryClient } = setup();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.workspaces.lists,
+      refetchType: "none",
+    });
+
+    act(() => useCommandPaletteStore.getState().setOpen(true));
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+  });
+
+  it("does not refetch a fresh workspace list when the palette opens", async () => {
+    const { requests } = setup();
+    await waitFor(() => expect(requests).toHaveLength(1));
+
+    act(() => useCommandPaletteStore.getState().setOpen(true));
+    await screen.findByRole("dialog", { name: "Command palette" });
+
+    expect(requests).toHaveLength(1);
   });
 
   it("removes the shortcut listener on unmount", async () => {

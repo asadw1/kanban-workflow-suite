@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { makeWorkspace } from "@/shared/testing/fixtures";
 import { WorkspaceSwitcherContainer } from "@/components/workspace/workspace-switcher-container";
 import { ApiError } from "@/shared/services/api-error";
+import { queryKeys } from "@/shared/services/query-keys";
 import { createFakeHttp } from "@/shared/testing/fake-http-client";
 import {
   createFakeNavigator,
@@ -57,6 +58,31 @@ describe("WorkspaceSwitcherContainer", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Acme" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Create workspace" }));
     expect(navigator.calls).toEqual([{ method: "push", path: "/workspaces/new" }]);
+  });
+
+  it("refetches a stale list when the menu opens, but not a fresh one", async () => {
+    const { http, requests } = createFakeHttp({ "GET /workspaces": { items, nextCursor: null } });
+    const services = createFakeServices({ http });
+    services.session.setAccessToken("t");
+    const { queryClient } = renderWithServices(
+      <WorkspaceSwitcherContainer />,
+      services,
+      createFakeNavigator("/acme"),
+    );
+    const trigger = await screen.findByRole("button", { name: "Acme" });
+
+    // Fresh: opening must not hit the API again.
+    await userEvent.click(trigger);
+    await userEvent.keyboard("{Escape}");
+    expect(requests).toHaveLength(1);
+
+    // Stale (as if staleTime elapsed): opening refetches.
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.workspaces.lists,
+      refetchType: "none",
+    });
+    await userEvent.click(trigger);
+    await waitFor(() => expect(requests).toHaveLength(2));
   });
 
   it("reports a load failure and can retry", async () => {

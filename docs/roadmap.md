@@ -189,7 +189,7 @@ These apply to all items below and are part of each stage's definition of done:
 
 ### Follow-ups from Stage 1
 
-- [ ] Refetch a stale workspace list when the command palette or workspace switcher opens, so a workspace added elsewhere (another tab, an invite, a seed run) appears without reloading the page
+- [x] Refetch a stale workspace list when the command palette or workspace switcher opens, so a workspace added elsewhere (another tab, an invite, a seed run) appears without reloading the page
 
 ### Ordering
 

@@ -36,6 +36,8 @@ export interface WorkspaceSwitcherProps {
   onCreate: () => void;
   /** Called when the user asks to retry a failed load. */
   onRetry: () => void;
+  /** Called when the menu opens or closes, so the container can refresh a stale list. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -52,11 +54,12 @@ export function WorkspaceSwitcher({
   onSelect,
   onCreate,
   onRetry,
+  onOpenChange,
 }: WorkspaceSwitcherProps) {
   const current = workspaces.find((workspace) => workspace.slug === currentSlug);
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" className="max-w-56 justify-between">
           <span className="truncate">{current?.name ?? "Select workspace"}</span>

@@ -5,9 +5,11 @@
  */
 "use client";
 
+import { useEffect } from "react";
 import { CommandPalette } from "@/components/command-palette/command-palette";
 import { useCommandPaletteShortcut } from "@/components/command-palette/use-command-palette-shortcut";
 import { useCommands } from "@/shared/hooks/use-commands";
+import { useRefreshStaleWorkspaces } from "@/shared/hooks/use-refresh-stale-workspaces";
 import { useCommandPaletteStore } from "@/stores/command-palette-store";
 
 /**
@@ -23,7 +25,15 @@ export function CommandPaletteContainer() {
   const toggle = useCommandPaletteStore((state) => state.toggle);
   const commands = useCommands();
 
+  const refreshStale = useRefreshStaleWorkspaces();
+
   useCommandPaletteShortcut(toggle);
+
+  // Every way of opening the palette (shortcut, trigger button, store) flows through `open`,
+  // so refreshing here covers them all; the command list updates in place when rows arrive.
+  useEffect(() => {
+    if (open) refreshStale();
+  }, [open, refreshStale]);
 
   return (
     <CommandPalette
