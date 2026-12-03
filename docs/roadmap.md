@@ -193,7 +193,7 @@ These apply to all items below and are part of each stage's definition of done:
 
 ### Ordering
 
-- [ ] Implement the Lexorank utilities in `apps/web/shared/utils` (midpoint, before, after, first, last)
+- [x] Implement the Lexorank utilities in `packages/shared-types` so the client and server share one algorithm (`rankBetween`, `rankBefore`, `rankAfter`, `rankInitial`, `compareRanks`, `rankSchema`)
 - [ ] Implement the matching server-side validation and collision handling
 - [ ] Implement rebalancing for a parent's children when no midpoint exists or keys grow too long
 - [ ] Unit-test boundaries: empty list, single item, adjacent keys, repeated insertion in one gap

@@ -8,3 +8,4 @@ export * from "./auth";
 export * from "./pagination";
 export * from "./workspace";
 export * from "./permissions";
+export * from "./lexorank";

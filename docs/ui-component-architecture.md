@@ -247,7 +247,7 @@ sequenceDiagram
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `apiClient`         | Typed fetch wrapper that attaches auth, parses the standard error shape, and validates responses with Zod           |
 | `queryKeys`         | Central factory for TanStack Query keys. Keys are never written inline                                              |
-| `lexorank`          | Midpoint, before, after, first, last, and compare for fractional positions                                          |
+| `lexorank`          | Lives in `shared-types` (the server needs it too): `rankBetween`, `rankBefore`, `rankAfter`, `rankInitial`, compare |
 | `socketClient`      | Typed Socket.io client built on the `shared-types` payload definitions                                              |
 | `permissions`       | Role-to-capability map used by `PermissionGate` and `usePermissions`                                                |
 | `format`            | Dates, numbers, file sizes, and pluralization                                                                       |
