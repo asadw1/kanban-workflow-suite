@@ -15,6 +15,11 @@ import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { AuthService } from "@/services/auth.service";
 import { PrismaReadinessCheck } from "@/services/prisma-readiness-check";
 import { ReadinessService } from "@/services/readiness.service";
+import { BoardService } from "@/services/board.service";
+import type { OrderingLogger } from "@/services/ordering/ordering.types";
+import { OrderingService } from "@/services/ordering/ordering.service";
+import { LoggingRebalanceScheduler } from "@/services/ordering/logging-rebalance-scheduler";
+import { PrismaRankStore } from "@/services/ordering/prisma-rank-store";
 import { WorkspaceAccessService } from "@/services/workspace-access.service";
 import { WorkspaceService } from "@/services/workspace.service";
 import { createShutdownHandler } from "@/server/graceful-shutdown";
@@ -38,6 +43,22 @@ const workspaces = new WorkspaceService({
   guard: new WorkspaceAccessService(prisma),
   policy: new RoleCapabilityPolicy(),
 });
+// Rebalances are only logged until the BullMQ worker exists (see the Stage 2 roadmap); the
+// ordering rules stay correct without them.
+// The app (and its logger) is built after the services, so the logger defers to it. It is only
+// ever called while handling a request, long after `app` has been initialised.
+const logger: OrderingLogger = { warn: (context, message) => app.log.warn(context, message) };
+const ordering = new OrderingService({
+  store: new PrismaRankStore(prisma),
+  scheduler: new LoggingRebalanceScheduler(logger),
+  logger,
+});
+const boards = new BoardService({
+  prisma,
+  guard: new WorkspaceAccessService(prisma),
+  policy: new RoleCapabilityPolicy(),
+  ordering,
+});
 const app = await buildApp(env, {
   readiness: new ReadinessService([
     new PrismaReadinessCheck(prisma),
@@ -45,6 +66,7 @@ const app = await buildApp(env, {
   ]),
   auth,
   workspaces,
+  boards,
   accessTokens,
   rateLimitRedis: redis,
 });

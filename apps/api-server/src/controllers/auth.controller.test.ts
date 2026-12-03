@@ -9,7 +9,12 @@ import { AuthResponseSchema, UserDtoSchema } from "shared-types";
 import { buildApp, type AppConfig } from "@/app";
 import { AppError } from "@/errors/app-error";
 import { ReadinessService } from "@/services/readiness.service";
-import { createFakeAuth, createFakeWorkspaces, fakeAccessTokens } from "@/testing/auth-fakes";
+import {
+  createFakeAuth,
+  createFakeBoards,
+  createFakeWorkspaces,
+  fakeAccessTokens,
+} from "@/testing/auth-fakes";
 import { FakeRateLimitRedis } from "@/testing/fake-rate-limit-redis";
 
 let app: FastifyInstance;
@@ -22,6 +27,7 @@ async function build(overrides: Partial<AppConfig> = {}) {
       readiness: new ReadinessService([]),
       auth,
       workspaces: createFakeWorkspaces(),
+      boards: createFakeBoards(),
       accessTokens: fakeAccessTokens,
       rateLimitRedis: new FakeRateLimitRedis(),
     },

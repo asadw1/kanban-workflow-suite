@@ -11,7 +11,12 @@ import { buildApp } from "@/app";
 import { AppError } from "@/errors/app-error";
 import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { ReadinessService, type ReadinessCheck } from "@/services/readiness.service";
-import { createFakeAuth, createFakeWorkspaces, fakeAccessTokens } from "@/testing/auth-fakes";
+import {
+  createFakeAuth,
+  createFakeBoards,
+  createFakeWorkspaces,
+  fakeAccessTokens,
+} from "@/testing/auth-fakes";
 import { FakeRateLimitRedis } from "@/testing/fake-rate-limit-redis";
 
 const config = {
@@ -40,6 +45,7 @@ async function build(
       readiness: new ReadinessService(checks),
       auth: createFakeAuth(),
       workspaces: createFakeWorkspaces(),
+      boards: createFakeBoards(),
       accessTokens: fakeAccessTokens,
       rateLimitRedis: overrides.redis ?? new FakeRateLimitRedis(),
     },

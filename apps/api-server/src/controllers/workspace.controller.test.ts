@@ -9,7 +9,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buildApp } from "@/app";
 import { AppError } from "@/errors/app-error";
 import { ReadinessService } from "@/services/readiness.service";
-import { createFakeAuth, createFakeWorkspaces, fakeAccessTokens } from "@/testing/auth-fakes";
+import {
+  createFakeAuth,
+  createFakeBoards,
+  createFakeWorkspaces,
+  fakeAccessTokens,
+} from "@/testing/auth-fakes";
 import { FakeRateLimitRedis } from "@/testing/fake-rate-limit-redis";
 
 let app: FastifyInstance;
@@ -22,6 +27,7 @@ async function build() {
       readiness: new ReadinessService([]),
       auth: createFakeAuth(),
       workspaces,
+      boards: createFakeBoards(),
       accessTokens: fakeAccessTokens,
       rateLimitRedis: new FakeRateLimitRedis(),
     },

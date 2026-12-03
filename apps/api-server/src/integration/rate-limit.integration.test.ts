@@ -16,7 +16,12 @@ import { createRedisClient } from "@/infrastructure/redis-client";
 import { RedisReadinessCheck } from "@/infrastructure/redis-readiness-check";
 import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { ReadinessService } from "@/services/readiness.service";
-import { createFakeAuth, createFakeWorkspaces, fakeAccessTokens } from "@/testing/auth-fakes";
+import {
+  createFakeAuth,
+  createFakeBoards,
+  createFakeWorkspaces,
+  fakeAccessTokens,
+} from "@/testing/auth-fakes";
 
 const redisUrl = process.env.REDIS_URL;
 const config = {
@@ -34,6 +39,7 @@ async function instance(redis: Redis): Promise<FastifyInstance> {
     readiness: new ReadinessService([new RedisReadinessCheck(redis)]),
     auth: createFakeAuth(),
     workspaces: createFakeWorkspaces(),
+    boards: createFakeBoards(),
     accessTokens: fakeAccessTokens,
     rateLimitRedis: redis,
   });

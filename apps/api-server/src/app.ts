@@ -10,6 +10,7 @@ import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes, type AuthUseCases } from "@/controllers/auth.controller";
+import { registerBoardRoutes, type BoardUseCases } from "@/controllers/board.controller";
 import { registerHealthRoutes } from "@/controllers/health.controller";
 import {
   registerWorkspaceRoutes,
@@ -35,6 +36,7 @@ export interface AppDependencies {
   readiness: ReadinessService;
   auth: AuthUseCases;
   workspaces: WorkspaceUseCases;
+  boards: BoardUseCases;
   accessTokens: AccessTokenService;
   /** Shared Redis client backing the rate limiter; required so limits cannot be forgotten. */
   rateLimitRedis: RateLimitRedis;
@@ -99,6 +101,7 @@ export async function buildApp(config: AppConfig, deps: AppDependencies): Promis
     rateLimits: policy,
   });
   registerWorkspaceRoutes(app, { workspaces: deps.workspaces, authenticate });
+  registerBoardRoutes(app, { boards: deps.boards, authenticate });
 
   return app;
 }

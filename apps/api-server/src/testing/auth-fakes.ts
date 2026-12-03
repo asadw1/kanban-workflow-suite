@@ -3,9 +3,10 @@
  * @description Test doubles for the auth collaborators of the app factory. Shared by app and
  * controller tests so each does not re-declare them. Excluded from coverage (test support).
  */
-import type { WorkspaceDto } from "shared-types";
+import type { BoardDto, WorkspaceDto } from "shared-types";
 import { vi } from "vitest";
 import type { AuthUseCases } from "@/controllers/auth.controller";
+import type { BoardUseCases } from "@/controllers/board.controller";
 import type { WorkspaceUseCases } from "@/controllers/workspace.controller";
 import type { AccessTokenService } from "@/security/access-token";
 import type { AuthSession } from "@/services/auth.service";
@@ -71,6 +72,25 @@ export function createFakeWorkspaces() {
     })),
     inviteMember: vi.fn<WorkspaceUseCases["inviteMember"]>(async () => member),
     changeMemberRole: vi.fn<WorkspaceUseCases["changeMemberRole"]>(async () => member),
+  };
+}
+
+/** Board use cases whose every method is a spy returning a plausible board. */
+export function createFakeBoards() {
+  const board: BoardDto = {
+    id: "b1",
+    workspaceId: "w1",
+    title: "Roadmap",
+    position: "m",
+    updatedAt: "2026-12-03T10:00:00.000Z",
+  };
+  return {
+    list: vi.fn<BoardUseCases["list"]>(async () => ({ items: [board], nextCursor: null })),
+    get: vi.fn<BoardUseCases["get"]>(async () => board),
+    create: vi.fn<BoardUseCases["create"]>(async () => board),
+    rename: vi.fn<BoardUseCases["rename"]>(async () => board),
+    move: vi.fn<BoardUseCases["move"]>(async () => board),
+    remove: vi.fn<BoardUseCases["remove"]>(async () => undefined),
   };
 }
 
