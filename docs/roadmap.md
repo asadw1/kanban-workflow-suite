@@ -195,10 +195,10 @@ These apply to all items below and are part of each stage's definition of done:
 
 - [x] Implement the Lexorank utilities in `packages/shared-types` so the client and server share one algorithm (`rankBetween`, `rankBefore`, `rankAfter`, `rankInitial`, `compareRanks`, `rankSchema`)
 - [x] Implement the matching server-side validation and collision handling (`OrderingService`: rejects malformed ranks, re-ranks only the moved item on a collision, answers 409 `POSITION_CONFLICT` when a gap is exhausted)
-- [ ] Implement rebalancing for a parent's children when no midpoint exists or keys grow too long
+- [x] Implement rebalancing for a parent's children when no midpoint exists or keys grow too long
   - [x] `spreadRanks`, the 32-character threshold and `RebalanceService`, behind the `RankStore` and `RebalanceScheduler` ports
   - [x] Prisma `RankStore` (row-locking respread, one `UPDATE ... unnest` statement), with a logging scheduler as a stand-in. Its SQL is exercised by `boards.integration.test.ts`, which needs a local database
-  - [ ] BullMQ scheduler, worker and entry point (replaces `LoggingRebalanceScheduler`)
+  - [x] BullMQ scheduler (one deduplicated job per list), validating processor, worker process (`src/worker.ts`, `pnpm --filter api-server dev:worker`) and a Redis integration test. `LoggingRebalanceScheduler` remains only for Redis-less tests
 - [ ] Unit-test boundaries: empty list, single item, adjacent keys, repeated insertion in one gap
 
 ### API
@@ -362,9 +362,9 @@ These apply to all items below and are part of each stage's definition of done:
 
 ### Queue infrastructure
 
-- [ ] Set up BullMQ queues and a worker process type
-- [ ] Deterministic job IDs for idempotency
-- [ ] Retry with exponential backoff and a bounded attempt count
+- [x] Set up BullMQ queues and a worker process type (rebalance queue and `worker.ts` so far; automation and webhook queues follow in later stages)
+- [x] Deterministic job IDs for idempotency (`rebalance_<entity>_<parentId>`)
+- [x] Retry with exponential backoff and a bounded attempt count (5 attempts, 1 s base; malformed payloads fail at once)
 - [ ] Dead-letter queue and a way to inspect failures
 - [ ] Authenticated internal queue dashboard
 - [ ] Worker graceful shutdown

@@ -17,8 +17,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      // index.ts only wires real infrastructure (listen, signals); everything it calls is tested.
+      // index.ts and worker.ts only wire real infrastructure (listen, signals, BullMQ); everything
+      // they call is tested. rebalance-worker.ts is thin BullMQ glue with no branching logic of
+      // its own; it is covered end to end by the Redis integration test, not by mocks.
       exclude: [
+        "src/worker.ts",
+        "src/queues/rebalance-worker.ts",
         "src/**/*.test.ts",
         "src/integration/**",
         "src/index.ts",

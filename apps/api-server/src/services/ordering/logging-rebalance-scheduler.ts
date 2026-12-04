@@ -1,9 +1,10 @@
 /**
  * @file logging-rebalance-scheduler.ts
- * @description Interim {@link RebalanceScheduler} that records the request instead of queueing
- * it. It lets the board endpoints run before the BullMQ queue and worker exist; the ordering
- * rules already tolerate a rebalance that never runs (ties are ordered by id, and a move into an
- * exhausted gap answers 409). Replace it with the BullMQ scheduler when the worker lands.
+ * @description {@link RebalanceScheduler} that records the request instead of queueing it. The
+ * production server uses the BullMQ scheduler (`queues/rebalance-queue.ts`); this one remains
+ * for environments without Redis, such as the database integration tests. The ordering rules
+ * tolerate a rebalance that never runs (ties are ordered by id, and a move into an exhausted gap
+ * answers 409).
  */
 import type {
   OrderScope,
@@ -22,6 +23,6 @@ export class LoggingRebalanceScheduler implements RebalanceScheduler {
    * @sideEffects Writes one warning log line.
    */
   async schedule(scope: OrderScope): Promise<void> {
-    this.logger.warn({ scope }, "Rebalance requested but no queue worker is configured yet.");
+    this.logger.warn({ scope }, "Rebalance requested but no queue is configured.");
   }
 }

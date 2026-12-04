@@ -9,6 +9,8 @@ import { buildApp } from "@/app";
 import { loadEnv } from "@/config/env";
 import { createRedisClient } from "@/infrastructure/redis-client";
 import { RedisReadinessCheck } from "@/infrastructure/redis-readiness-check";
+import { BullRebalanceScheduler } from "@/queues/rebalance-queue";
+import { createProducerConnection, createRebalanceQueue } from "@/queues/rebalance-worker";
 import { JoseAccessTokenService } from "@/security/access-token";
 import { RoleCapabilityPolicy } from "@/security/capability-policy";
 import { ScryptPasswordHasher } from "@/security/password-hasher";
@@ -20,7 +22,6 @@ import { CardService } from "@/services/card.service";
 import { ColumnService } from "@/services/column.service";
 import type { OrderingLogger } from "@/services/ordering/ordering.types";
 import { OrderingService } from "@/services/ordering/ordering.service";
-import { LoggingRebalanceScheduler } from "@/services/ordering/logging-rebalance-scheduler";
 import { PrismaRankStore } from "@/services/ordering/prisma-rank-store";
 import { WorkspaceAccessService } from "@/services/workspace-access.service";
 import { WorkspaceService } from "@/services/workspace.service";
@@ -45,14 +46,17 @@ const workspaces = new WorkspaceService({
   guard: new WorkspaceAccessService(prisma),
   policy: new RoleCapabilityPolicy(),
 });
-// Rebalances are only logged until the BullMQ worker exists (see the Stage 2 roadmap); the
-// ordering rules stay correct without them.
+// Rebalances run in the separate worker process (src/worker.ts); the API only enqueues them.
+// A producer connection of its own keeps queue traffic off the rate-limiter client and fails
+// fast when Redis is down, so a move never waits on the queue.
+const queueConnection = createProducerConnection(env.REDIS_URL);
+const rebalanceQueue = createRebalanceQueue(queueConnection);
 // The app (and its logger) is built after the services, so the logger defers to it. It is only
 // ever called while handling a request, long after `app` has been initialised.
 const logger: OrderingLogger = { warn: (context, message) => app.log.warn(context, message) };
 const ordering = new OrderingService({
   store: new PrismaRankStore(prisma),
-  scheduler: new LoggingRebalanceScheduler(logger),
+  scheduler: new BullRebalanceScheduler(rebalanceQueue),
   logger,
 });
 const boards = new BoardService({
@@ -90,11 +94,16 @@ const app = await buildApp(env, {
 // An unhandled `error` event would crash the process. Log instead: the client reconnects by
 // itself, the rate limiter fails open meanwhile, and readiness reports Redis as down.
 redis.on("error", (error) => app.log.error({ err: error }, "redis connection error"));
+queueConnection.on("error", (error) =>
+  app.log.error({ err: error }, "queue redis connection error"),
+);
 
 const shutdown = createShutdownHandler({
   // Stop accepting requests before closing the database they depend on.
   tasks: [
     { name: "http server", close: () => app.close() },
+    { name: "rebalance queue", close: () => rebalanceQueue.close() },
+    { name: "queue redis", close: async () => void (await queueConnection.quit()) },
     { name: "redis", close: async () => void (await redis.quit()) },
     { name: "database", close: () => prisma.$disconnect() },
   ],
