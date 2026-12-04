@@ -32,7 +32,8 @@ import { queryKeys } from "@/shared/services/query-keys";
  *
  * @param workspaceId - Workspace id.
  * @param query - Cursor pagination parameters; part of the cache key.
- * @returns The query for one page, in display order.
+ * @returns The query for one page, in display order. While another page loads, the previous one
+ * stays in `data` and `isPlaceholderData` is true.
  * @throws Error outside `AppProviders`.
  */
 export function useBoards(
@@ -45,6 +46,10 @@ export function useBoards(
     queryKey: queryKeys.boards.list(workspaceId, query),
     queryFn: () => boards.list(workspaceId, query),
     enabled: signedIn,
+    // Keeps the list (and keyboard focus) in place while paging, restricted to the same
+    // workspace so one tenant's boards are never shown under another's page.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === workspaceId ? previous : undefined,
   });
 }
 

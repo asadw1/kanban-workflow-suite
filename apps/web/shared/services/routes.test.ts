@@ -20,6 +20,8 @@ describe("routes", () => {
   it("builds workspace paths", () => {
     expect(routes.workspace("acme")).toBe("/acme");
     expect(routes.workspaceMembers("acme")).toBe("/acme/settings/members");
+    expect(routes.boards("acme")).toBe("/acme/boards");
+    expect(routes.board("acme", "b/1")).toBe("/acme/boards/b%2F1");
   });
 
   it("encodes dynamic segments so they cannot change the path structure", () => {

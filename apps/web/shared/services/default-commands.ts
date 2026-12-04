@@ -43,6 +43,21 @@ export const workspaceNavigationCommands: CommandProvider = ({ currentWorkspace,
       ]
     : [];
 
+/** The open workspace's boards, offered only when the API says the caller may see them. */
+export const workspaceBoardCommands: CommandProvider = ({ currentWorkspace, navigate }) =>
+  currentWorkspace
+    ? [
+        {
+          id: "workspace.boards",
+          label: "View boards",
+          group: "Navigation",
+          keywords: ["kanban", "cards", "columns", "projects"],
+          capability: "boards.view",
+          run: () => navigate(routes.boards(currentWorkspace.slug)),
+        },
+      ]
+    : [];
+
 /** The open workspace's member roster, offered only when the API says the caller may see it. */
 export const workspaceMemberCommands: CommandProvider = ({ currentWorkspace, navigate }) =>
   currentWorkspace
@@ -78,6 +93,7 @@ export const workspaceSwitchCommands: CommandProvider = ({
 export const defaultCommandRegistry = new CommandRegistry([
   globalNavigationCommands,
   workspaceNavigationCommands,
+  workspaceBoardCommands,
   workspaceMemberCommands,
   workspaceSwitchCommands,
 ]);

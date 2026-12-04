@@ -9,6 +9,7 @@ import { makeWorkspace } from "@/shared/testing/fixtures";
 import {
   defaultCommandRegistry,
   globalNavigationCommands,
+  workspaceBoardCommands,
   workspaceMemberCommands,
   workspaceNavigationCommands,
   workspaceSwitchCommands,
@@ -64,6 +65,20 @@ describe("workspaceMemberCommands", () => {
   });
 });
 
+describe("workspaceBoardCommands", () => {
+  it("offers nothing outside a workspace", () => {
+    expect(workspaceBoardCommands(base())).toEqual([]);
+  });
+
+  it("opens the board list of the open workspace", () => {
+    const ctx = { ...base(), currentWorkspace: acme };
+    const [boards] = workspaceBoardCommands(ctx);
+    expect(boards?.capability).toBe("boards.view");
+    boards?.run();
+    expect(ctx.navigate).toHaveBeenCalledWith("/acme/boards");
+  });
+});
+
 describe("workspaceSwitchCommands", () => {
   it("offers every workspace when none is open", () => {
     const commands = workspaceSwitchCommands(base());
@@ -92,6 +107,7 @@ describe("defaultCommandRegistry", () => {
       "nav.home",
       "nav.newWorkspace",
       "workspace.overview",
+      "workspace.boards",
       "workspace.members",
       "workspace.switch.w2",
     ]);

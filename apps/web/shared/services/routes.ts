@@ -20,6 +20,10 @@ export const routes = {
   newWorkspace: "/workspaces/new",
   /** A workspace's landing page. */
   workspace: (slug: string): string => `/${segment(slug)}`,
+  /** A workspace's board list. */
+  boards: (slug: string): string => `/${segment(slug)}/boards`,
+  /** One board of a workspace. */
+  board: (slug: string, boardId: string): string => `/${segment(slug)}/boards/${segment(boardId)}`,
   /** The workspace members settings page. */
   workspaceMembers: (slug: string): string => `/${segment(slug)}/settings/members`,
 } as const;
