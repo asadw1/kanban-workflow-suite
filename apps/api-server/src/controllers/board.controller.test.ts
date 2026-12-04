@@ -12,6 +12,7 @@ import { ReadinessService } from "@/services/readiness.service";
 import {
   createFakeAuth,
   createFakeBoards,
+  createFakeCards,
   createFakeColumns,
   createFakeWorkspaces,
   fakeAccessTokens,
@@ -30,6 +31,7 @@ async function build() {
       workspaces: createFakeWorkspaces(),
       boards,
       columns: createFakeColumns(),
+      cards: createFakeCards(),
       accessTokens: fakeAccessTokens,
       rateLimitRedis: new FakeRateLimitRedis(),
     },
@@ -232,5 +234,48 @@ describe("DELETE /workspaces/:workspaceId/boards/:boardId", () => {
     boards.remove.mockRejectedValue(new AppError(403, "FORBIDDEN", "Forbidden."));
     const res = await app.inject({ method: "DELETE", url: `${base}/b1`, headers: authed });
     expect(res.statusCode).toBe(403);
+  });
+});
+
+describe("PATCH board: partial and malformed bodies", () => {
+  it("passes only the title to the service, dropping fields the client may not set", async () => {
+    const boards = await build();
+    const res = await app.inject({
+      method: "PATCH",
+      url: `${base}/b1`,
+      headers: authed,
+      payload: { title: "T", position: "m", workspaceId: "w2", id: "other" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(boards.rename).toHaveBeenCalledWith("user_1", "w1", "b1", { title: "T" });
+  });
+
+  it.each([{ title: null }, { title: 123 }, { title: ["a"] }, null])(
+    "rejects the body %j with 400",
+    async (payload) => {
+      const boards = await build();
+      const res = await app.inject({
+        method: "PATCH",
+        url: `${base}/b1`,
+        headers: authed,
+        payload: payload as never,
+      });
+      expect(res.statusCode).toBe(400);
+      expect(boards.rename).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects an absent body and malformed JSON with 400, not 500", async () => {
+    const boards = await build();
+    const absent = await app.inject({ method: "PATCH", url: `${base}/b1`, headers: authed });
+    expect(absent.statusCode).toBe(400);
+    const malformed = await app.inject({
+      method: "PATCH",
+      url: `${base}/b1`,
+      headers: { ...authed, "content-type": "application/json" },
+      payload: "{ not json",
+    });
+    expect(malformed.statusCode).toBe(400);
+    expect(boards.rename).not.toHaveBeenCalled();
   });
 });

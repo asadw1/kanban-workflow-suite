@@ -108,6 +108,31 @@ describe("UpdateCardRequestSchema", () => {
   });
 });
 
+describe("UpdateCardRequestSchema: fields the client may not set", () => {
+  it("drops identity, ownership and ordering fields instead of applying them", () => {
+    const parsed = UpdateCardRequestSchema.parse({
+      expectedUpdatedAt: stamp,
+      title: "T",
+      id: "other",
+      columnId: "c2",
+      position: "m",
+      creatorId: "u9",
+      updatedAt: stamp,
+    });
+    expect(parsed).toEqual({ expectedUpdatedAt: stamp, title: "T" });
+  });
+
+  it("does not let unknown fields alone satisfy the at-least-one-field rule", () => {
+    expect(
+      UpdateCardRequestSchema.safeParse({ expectedUpdatedAt: stamp, columnId: "c2" }).success,
+    ).toBe(false);
+  });
+
+  it.each([null, undefined, "x", 5, []])("rejects a non-object body %j", (body) => {
+    expect(UpdateCardRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
 describe("MoveCardRequestSchema", () => {
   it("accepts a target column and a valid rank", () => {
     expect(

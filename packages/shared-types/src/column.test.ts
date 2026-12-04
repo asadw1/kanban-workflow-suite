@@ -64,3 +64,43 @@ describe("ColumnDtoSchema", () => {
     expect(ColumnDtoSchema.safeParse({ ...column, position: "" }).success).toBe(false);
   });
 });
+
+describe("column edit bodies: partial and malformed input", () => {
+  it("ignores fields the client may not set, so rename cannot change position or ownership", () => {
+    const parsed = RenameColumnRequestSchema.parse({
+      title: "T",
+      position: "m",
+      id: "other",
+      workspaceId: "w2",
+      boardId: "b2",
+    });
+    expect(parsed).toEqual({ title: "T" });
+  });
+
+  it("ignores a smuggled title on a move", () => {
+    const parsed = MoveColumnRequestSchema.parse({ position: rankInitial(), title: "sneaky" });
+    expect(parsed).toEqual({ position: rankInitial() });
+  });
+
+  it.each([
+    ["null", { title: null }],
+    ["a number", { title: 123 }],
+    ["an array", { title: ["a"] }],
+    ["an object", { title: { value: "a" } }],
+    ["a missing title", {}],
+  ])("rejects %s as the title on rename and create", (_label, body) => {
+    expect(RenameColumnRequestSchema.safeParse(body).success).toBe(false);
+    expect(CreateColumnRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  it.each([null, undefined, "title", 5, []])("rejects a non-object body %j", (body) => {
+    expect(RenameColumnRequestSchema.safeParse(body).success).toBe(false);
+    expect(MoveColumnRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  it("counts length after trimming, so padding cannot push a valid title over the limit", () => {
+    expect(RenameColumnRequestSchema.safeParse({ title: ` ${"x".repeat(100)} ` }).success).toBe(
+      true,
+    );
+  });
+});

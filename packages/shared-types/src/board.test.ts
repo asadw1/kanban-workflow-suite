@@ -65,3 +65,43 @@ describe("BoardDtoSchema", () => {
     expect(BoardDtoSchema.safeParse({ ...board, position: "" }).success).toBe(false);
   });
 });
+
+describe("board edit bodies: partial and malformed input", () => {
+  it("ignores fields the client may not set, so rename cannot change position or ownership", () => {
+    const parsed = RenameBoardRequestSchema.parse({
+      title: "T",
+      position: "m",
+      id: "other",
+      workspaceId: "w2",
+      boardId: "b2",
+    });
+    expect(parsed).toEqual({ title: "T" });
+  });
+
+  it("ignores a smuggled title on a move", () => {
+    const parsed = MoveBoardRequestSchema.parse({ position: rankInitial(), title: "sneaky" });
+    expect(parsed).toEqual({ position: rankInitial() });
+  });
+
+  it.each([
+    ["null", { title: null }],
+    ["a number", { title: 123 }],
+    ["an array", { title: ["a"] }],
+    ["an object", { title: { value: "a" } }],
+    ["a missing title", {}],
+  ])("rejects %s as the title on rename and create", (_label, body) => {
+    expect(RenameBoardRequestSchema.safeParse(body).success).toBe(false);
+    expect(CreateBoardRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  it.each([null, undefined, "title", 5, []])("rejects a non-object body %j", (body) => {
+    expect(RenameBoardRequestSchema.safeParse(body).success).toBe(false);
+    expect(MoveBoardRequestSchema.safeParse(body).success).toBe(false);
+  });
+
+  it("counts length after trimming, so padding cannot push a valid title over the limit", () => {
+    expect(RenameBoardRequestSchema.safeParse({ title: ` ${"x".repeat(100)} ` }).success).toBe(
+      true,
+    );
+  });
+});
