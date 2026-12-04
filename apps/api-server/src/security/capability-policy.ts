@@ -53,6 +53,11 @@ const MINIMUM_ROLE: Readonly<Record<Capability, Role>> = {
   "columns.create": "MEMBER",
   "columns.edit": "MEMBER",
   "columns.delete": "ADMIN",
+  // Cards are the unit of day-to-day work, so every contributor may create, change and remove
+  // them. Viewing a card is covered by `boards.view`.
+  "cards.create": "MEMBER",
+  "cards.edit": "MEMBER",
+  "cards.delete": "MEMBER",
 };
 
 /** Capability names in a fixed order, so DTOs are deterministic. */

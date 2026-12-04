@@ -51,6 +51,9 @@ export function createFakeWorkspaces() {
       "columns.create",
       "columns.edit",
       "columns.delete",
+      "cards.create",
+      "cards.edit",
+      "cards.delete",
     ],
     assignableRoles: ["ADMIN", "MEMBER", "VIEWER"],
   };

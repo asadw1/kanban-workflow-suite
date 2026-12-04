@@ -20,6 +20,9 @@ const CONTRIBUTE: Capability[] = [
   "boards.edit",
   "columns.create",
   "columns.edit",
+  "cards.create",
+  "cards.edit",
+  "cards.delete",
 ];
 // Same order the API reports: member administration sits before the board capabilities.
 const ADMINISTER: Capability[] = [
@@ -34,6 +37,9 @@ const ADMINISTER: Capability[] = [
   "columns.create",
   "columns.edit",
   "columns.delete",
+  "cards.create",
+  "cards.edit",
+  "cards.delete",
 ];
 
 /** Access as the API reports it for each role. */

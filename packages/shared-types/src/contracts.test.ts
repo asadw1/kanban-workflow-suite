@@ -130,6 +130,9 @@ describe("workspace DTO permissions", () => {
       "columns.create",
       "columns.edit",
       "columns.delete",
+      "cards.create",
+      "cards.edit",
+      "cards.delete",
     ]);
   });
 });

@@ -38,6 +38,12 @@ describe("minimumRole", () => {
     expect(policy.minimumRole("columns.edit")).toBe("MEMBER");
     expect(policy.minimumRole("columns.delete")).toBe("ADMIN");
   });
+
+  it("lets every contributor work on cards but not viewers", () => {
+    expect(policy.minimumRole("cards.create")).toBe("MEMBER");
+    expect(policy.minimumRole("cards.edit")).toBe("MEMBER");
+    expect(policy.minimumRole("cards.delete")).toBe("MEMBER");
+  });
 });
 
 describe("capabilitiesFor", () => {
@@ -65,6 +71,9 @@ describe("capabilitiesFor", () => {
       "boards.edit",
       "columns.create",
       "columns.edit",
+      "cards.create",
+      "cards.edit",
+      "cards.delete",
     ]);
   });
 

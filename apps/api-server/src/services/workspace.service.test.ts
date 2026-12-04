@@ -29,6 +29,9 @@ const ALL_CAPABILITIES: Capability[] = [
   "columns.create",
   "columns.edit",
   "columns.delete",
+  "cards.create",
+  "cards.edit",
+  "cards.delete",
 ];
 const MEMBER_CAPABILITIES: Capability[] = [
   "workspace.view",
@@ -38,6 +41,9 @@ const MEMBER_CAPABILITIES: Capability[] = [
   "boards.edit",
   "columns.create",
   "columns.edit",
+  "cards.create",
+  "cards.edit",
+  "cards.delete",
 ];
 const bob = { id: "u_bob", name: "Bob", email: "bob@example.com", avatarUrl: null };
 
