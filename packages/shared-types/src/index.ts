@@ -12,3 +12,4 @@ export * from "./lexorank";
 export * from "./board";
 export * from "./column";
 export * from "./card";
+export * from "./board-view";
