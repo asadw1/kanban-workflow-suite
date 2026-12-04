@@ -3,10 +3,11 @@
  * @description Test doubles for the auth collaborators of the app factory. Shared by app and
  * controller tests so each does not re-declare them. Excluded from coverage (test support).
  */
-import type { BoardDto, WorkspaceDto } from "shared-types";
+import type { BoardDto, ColumnDto, WorkspaceDto } from "shared-types";
 import { vi } from "vitest";
 import type { AuthUseCases } from "@/controllers/auth.controller";
 import type { BoardUseCases } from "@/controllers/board.controller";
+import type { ColumnUseCases } from "@/controllers/column.controller";
 import type { WorkspaceUseCases } from "@/controllers/workspace.controller";
 import type { AccessTokenService } from "@/security/access-token";
 import type { AuthSession } from "@/services/auth.service";
@@ -47,6 +48,9 @@ export function createFakeWorkspaces() {
       "boards.create",
       "boards.edit",
       "boards.delete",
+      "columns.create",
+      "columns.edit",
+      "columns.delete",
     ],
     assignableRoles: ["ADMIN", "MEMBER", "VIEWER"],
   };
@@ -91,6 +95,24 @@ export function createFakeBoards() {
     rename: vi.fn<BoardUseCases["rename"]>(async () => board),
     move: vi.fn<BoardUseCases["move"]>(async () => board),
     remove: vi.fn<BoardUseCases["remove"]>(async () => undefined),
+  };
+}
+
+/** Column use cases whose every method is a spy returning a plausible column. */
+export function createFakeColumns() {
+  const column: ColumnDto = {
+    id: "c1",
+    boardId: "b1",
+    title: "To do",
+    position: "m",
+    updatedAt: "2026-12-03T10:00:00.000Z",
+  };
+  return {
+    list: vi.fn<ColumnUseCases["list"]>(async () => ({ items: [column], nextCursor: null })),
+    create: vi.fn<ColumnUseCases["create"]>(async () => column),
+    rename: vi.fn<ColumnUseCases["rename"]>(async () => column),
+    move: vi.fn<ColumnUseCases["move"]>(async () => column),
+    remove: vi.fn<ColumnUseCases["remove"]>(async () => undefined),
   };
 }
 

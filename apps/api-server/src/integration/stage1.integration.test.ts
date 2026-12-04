@@ -16,6 +16,7 @@ import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { AuthService } from "@/services/auth.service";
 import { BoardService } from "@/services/board.service";
+import { ColumnService } from "@/services/column.service";
 import { LoggingRebalanceScheduler } from "@/services/ordering/logging-rebalance-scheduler";
 import { OrderingService } from "@/services/ordering/ordering.service";
 import { PrismaRankStore } from "@/services/ordering/prisma-rank-store";
@@ -94,6 +95,16 @@ describe.skipIf(!databaseUrl)("Stage 1 exit criteria (real PostgreSQL)", () => {
           prisma,
           guard: new WorkspaceAccessService(prisma),
           policy: new RoleCapabilityPolicy(),
+        }),
+        columns: new ColumnService({
+          prisma,
+          guard: new WorkspaceAccessService(prisma),
+          policy: new RoleCapabilityPolicy(),
+          ordering: new OrderingService({
+            store: new PrismaRankStore(prisma),
+            scheduler: new LoggingRebalanceScheduler({ warn: () => undefined }),
+            logger: { warn: () => undefined },
+          }),
         }),
         boards: new BoardService({
           prisma,

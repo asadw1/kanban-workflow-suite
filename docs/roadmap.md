@@ -205,7 +205,7 @@ These apply to all items below and are part of each stage's definition of done:
 
 - [ ] CRUD endpoints for boards, columns, and cards, all workspace-scoped
   - [x] Boards: list, get, create (appended at the end), rename, move (`PUT .../position`) and delete, with `boards.*` capabilities (delete needs ADMIN)
-  - [ ] Columns
+  - [x] Columns: list, create (appended), rename, move (`PUT .../columns/:columnId/position`) and delete under `/workspaces/:workspaceId/boards/:boardId/columns`, with `columns.*` capabilities (delete needs ADMIN)
   - [ ] Cards
 - [ ] Move endpoint that accepts only the moved item's new `position`
 - [ ] Paginated card queries and a board-load endpoint

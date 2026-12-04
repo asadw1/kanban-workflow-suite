@@ -14,6 +14,7 @@ import { ReadinessService, type ReadinessCheck } from "@/services/readiness.serv
 import {
   createFakeAuth,
   createFakeBoards,
+  createFakeColumns,
   createFakeWorkspaces,
   fakeAccessTokens,
 } from "@/testing/auth-fakes";
@@ -46,6 +47,7 @@ async function build(
       auth: createFakeAuth(),
       workspaces: createFakeWorkspaces(),
       boards: createFakeBoards(),
+      columns: createFakeColumns(),
       accessTokens: fakeAccessTokens,
       rateLimitRedis: overrides.redis ?? new FakeRateLimitRedis(),
     },

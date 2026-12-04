@@ -18,6 +18,7 @@ import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { AuthService } from "@/services/auth.service";
 import { BoardService } from "@/services/board.service";
+import { ColumnService } from "@/services/column.service";
 import { LoggingRebalanceScheduler } from "@/services/ordering/logging-rebalance-scheduler";
 import { OrderingService } from "@/services/ordering/ordering.service";
 import { PrismaRankStore } from "@/services/ordering/prisma-rank-store";
@@ -89,6 +90,11 @@ describe.skipIf(!databaseUrl)("Boards (real PostgreSQL)", () => {
     const policy = new RoleCapabilityPolicy();
     rankStore = new PrismaRankStore(prisma);
     const silent = { warn: () => undefined };
+    const ordering = new OrderingService({
+      store: rankStore,
+      scheduler: new LoggingRebalanceScheduler(silent),
+      logger: silent,
+    });
     app = await buildApp(
       { WEB_ORIGIN: "http://localhost:3000", LOG_LEVEL: "silent", NODE_ENV: "test" },
       {
@@ -109,16 +115,8 @@ describe.skipIf(!databaseUrl)("Boards (real PostgreSQL)", () => {
           reuseGraceMs: 300,
         }),
         workspaces: new WorkspaceService({ prisma, guard, policy }),
-        boards: new BoardService({
-          prisma,
-          guard,
-          policy,
-          ordering: new OrderingService({
-            store: rankStore,
-            scheduler: new LoggingRebalanceScheduler(silent),
-            logger: silent,
-          }),
-        }),
+        boards: new BoardService({ prisma, guard, policy, ordering }),
+        columns: new ColumnService({ prisma, guard, policy, ordering }),
       },
     );
 
