@@ -11,6 +11,7 @@ import helmet from "@fastify/helmet";
 import Fastify, { type FastifyInstance } from "fastify";
 import { registerAuthRoutes, type AuthUseCases } from "@/controllers/auth.controller";
 import { registerBoardRoutes, type BoardUseCases } from "@/controllers/board.controller";
+import { registerCardRoutes, type CardUseCases } from "@/controllers/card.controller";
 import { registerColumnRoutes, type ColumnUseCases } from "@/controllers/column.controller";
 import { registerHealthRoutes } from "@/controllers/health.controller";
 import {
@@ -39,6 +40,7 @@ export interface AppDependencies {
   workspaces: WorkspaceUseCases;
   boards: BoardUseCases;
   columns: ColumnUseCases;
+  cards: CardUseCases;
   accessTokens: AccessTokenService;
   /** Shared Redis client backing the rate limiter; required so limits cannot be forgotten. */
   rateLimitRedis: RateLimitRedis;
@@ -105,6 +107,7 @@ export async function buildApp(config: AppConfig, deps: AppDependencies): Promis
   registerWorkspaceRoutes(app, { workspaces: deps.workspaces, authenticate });
   registerBoardRoutes(app, { boards: deps.boards, authenticate });
   registerColumnRoutes(app, { columns: deps.columns, authenticate });
+  registerCardRoutes(app, { cards: deps.cards, authenticate });
 
   return app;
 }

@@ -16,6 +16,7 @@ import { AuthService } from "@/services/auth.service";
 import { PrismaReadinessCheck } from "@/services/prisma-readiness-check";
 import { ReadinessService } from "@/services/readiness.service";
 import { BoardService } from "@/services/board.service";
+import { CardService } from "@/services/card.service";
 import { ColumnService } from "@/services/column.service";
 import type { OrderingLogger } from "@/services/ordering/ordering.types";
 import { OrderingService } from "@/services/ordering/ordering.service";
@@ -66,6 +67,12 @@ const columns = new ColumnService({
   policy: new RoleCapabilityPolicy(),
   ordering,
 });
+const cards = new CardService({
+  prisma,
+  guard: new WorkspaceAccessService(prisma),
+  policy: new RoleCapabilityPolicy(),
+  ordering,
+});
 const app = await buildApp(env, {
   readiness: new ReadinessService([
     new PrismaReadinessCheck(prisma),
@@ -75,6 +82,7 @@ const app = await buildApp(env, {
   workspaces,
   boards,
   columns,
+  cards,
   accessTokens,
   rateLimitRedis: redis,
 });

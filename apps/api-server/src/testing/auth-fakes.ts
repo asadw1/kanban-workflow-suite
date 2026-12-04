@@ -3,10 +3,11 @@
  * @description Test doubles for the auth collaborators of the app factory. Shared by app and
  * controller tests so each does not re-declare them. Excluded from coverage (test support).
  */
-import type { BoardDto, ColumnDto, WorkspaceDto } from "shared-types";
+import type { BoardDto, CardDto, ColumnDto, WorkspaceDto } from "shared-types";
 import { vi } from "vitest";
 import type { AuthUseCases } from "@/controllers/auth.controller";
 import type { BoardUseCases } from "@/controllers/board.controller";
+import type { CardUseCases } from "@/controllers/card.controller";
 import type { ColumnUseCases } from "@/controllers/column.controller";
 import type { WorkspaceUseCases } from "@/controllers/workspace.controller";
 import type { AccessTokenService } from "@/security/access-token";
@@ -116,6 +117,30 @@ export function createFakeColumns() {
     rename: vi.fn<ColumnUseCases["rename"]>(async () => column),
     move: vi.fn<ColumnUseCases["move"]>(async () => column),
     remove: vi.fn<ColumnUseCases["remove"]>(async () => undefined),
+  };
+}
+
+/** Card use cases whose every method is a spy returning a plausible card. */
+export function createFakeCards() {
+  const card: CardDto = {
+    id: "k1",
+    columnId: "c1",
+    title: "Write tests",
+    description: null,
+    position: "m",
+    priority: "MEDIUM",
+    dueDate: null,
+    assigneeId: null,
+    creatorId: "user_1",
+    updatedAt: "2026-12-03T10:00:00.000Z",
+  };
+  return {
+    list: vi.fn<CardUseCases["list"]>(async () => ({ items: [card], nextCursor: null })),
+    get: vi.fn<CardUseCases["get"]>(async () => card),
+    create: vi.fn<CardUseCases["create"]>(async () => card),
+    update: vi.fn<CardUseCases["update"]>(async () => card),
+    move: vi.fn<CardUseCases["move"]>(async () => card),
+    remove: vi.fn<CardUseCases["remove"]>(async () => undefined),
   };
 }
 

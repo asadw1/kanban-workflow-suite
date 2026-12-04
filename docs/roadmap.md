@@ -206,10 +206,10 @@ These apply to all items below and are part of each stage's definition of done:
 - [ ] CRUD endpoints for boards, columns, and cards, all workspace-scoped
   - [x] Boards: list, get, create (appended at the end), rename, move (`PUT .../position`) and delete, with `boards.*` capabilities (delete needs ADMIN)
   - [x] Columns: list, create (appended), rename, move (`PUT .../columns/:columnId/position`) and delete under `/workspaces/:workspaceId/boards/:boardId/columns`, with `columns.*` capabilities (delete needs ADMIN)
-  - [ ] Cards
+  - [x] Cards: list per column, get, create (appended), edit, move within or across columns of one board (`PUT /workspaces/:workspaceId/cards/:cardId/position`) and delete, with `cards.*` capabilities
 - [ ] Move endpoint that accepts only the moved item's new `position`
 - [ ] Paginated card queries and a board-load endpoint
-- [ ] Optimistic concurrency check on card writes using `updatedAt`
+- [x] Optimistic concurrency check on card writes using `updatedAt` (compare-and-set; 409 `STALE_CARD`; moves bump `updatedAt` too)
 - [ ] Audit entries written in the same transaction as each mutation
 
 ### Kanban UI

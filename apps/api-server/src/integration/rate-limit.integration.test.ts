@@ -19,6 +19,7 @@ import { ReadinessService } from "@/services/readiness.service";
 import {
   createFakeAuth,
   createFakeBoards,
+  createFakeCards,
   createFakeColumns,
   createFakeWorkspaces,
   fakeAccessTokens,
@@ -42,6 +43,7 @@ async function instance(redis: Redis): Promise<FastifyInstance> {
     workspaces: createFakeWorkspaces(),
     boards: createFakeBoards(),
     columns: createFakeColumns(),
+    cards: createFakeCards(),
     accessTokens: fakeAccessTokens,
     rateLimitRedis: redis,
   });

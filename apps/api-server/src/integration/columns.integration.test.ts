@@ -18,6 +18,7 @@ import { ScryptPasswordHasher } from "@/security/password-hasher";
 import { DEFAULT_RATE_LIMIT_POLICY } from "@/security/rate-limit-policy";
 import { AuthService } from "@/services/auth.service";
 import { BoardService } from "@/services/board.service";
+import { CardService } from "@/services/card.service";
 import { ColumnService } from "@/services/column.service";
 import { LoggingRebalanceScheduler } from "@/services/ordering/logging-rebalance-scheduler";
 import { OrderingService } from "@/services/ordering/ordering.service";
@@ -126,6 +127,7 @@ describe.skipIf(!databaseUrl)("Columns (real PostgreSQL)", () => {
         workspaces: new WorkspaceService({ prisma, guard, policy }),
         boards: new BoardService({ prisma, guard, policy, ordering }),
         columns: new ColumnService({ prisma, guard, policy, ordering }),
+        cards: new CardService({ prisma, guard, policy, ordering }),
       },
     );
 
