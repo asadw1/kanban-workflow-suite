@@ -14,7 +14,13 @@ interface Access {
 }
 
 const READ: Capability[] = ["workspace.view", "members.view", "boards.view"];
-const CONTRIBUTE: Capability[] = [...READ, "boards.create", "boards.edit"];
+const CONTRIBUTE: Capability[] = [
+  ...READ,
+  "boards.create",
+  "boards.edit",
+  "columns.create",
+  "columns.edit",
+];
 // Same order the API reports: member administration sits before the board capabilities.
 const ADMINISTER: Capability[] = [
   "workspace.view",
@@ -25,6 +31,9 @@ const ADMINISTER: Capability[] = [
   "boards.create",
   "boards.edit",
   "boards.delete",
+  "columns.create",
+  "columns.edit",
+  "columns.delete",
 ];
 
 /** Access as the API reports it for each role. */

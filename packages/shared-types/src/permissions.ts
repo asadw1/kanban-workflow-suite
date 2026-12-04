@@ -35,6 +35,12 @@ export const CapabilitySchema = z.enum([
   "boards.edit",
   /** Delete a board together with its columns and cards. */
   "boards.delete",
+  /** Add a column to a board. */
+  "columns.create",
+  /** Rename or reorder a column. */
+  "columns.edit",
+  /** Delete a column together with its cards. */
+  "columns.delete",
 ]);
 
 /** Name of a guarded action, inferred from {@link CapabilitySchema}. */

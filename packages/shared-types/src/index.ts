@@ -10,3 +10,4 @@ export * from "./workspace";
 export * from "./permissions";
 export * from "./lexorank";
 export * from "./board";
+export * from "./column";

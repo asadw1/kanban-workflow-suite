@@ -127,6 +127,9 @@ describe("workspace DTO permissions", () => {
       "boards.create",
       "boards.edit",
       "boards.delete",
+      "columns.create",
+      "columns.edit",
+      "columns.delete",
     ]);
   });
 });

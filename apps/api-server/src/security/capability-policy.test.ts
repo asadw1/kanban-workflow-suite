@@ -32,6 +32,12 @@ describe("minimumRole", () => {
     expect(policy.minimumRole("boards.edit")).toBe("MEMBER");
     expect(policy.minimumRole("boards.delete")).toBe("ADMIN");
   });
+
+  it("lets members shape columns and only admins delete them", () => {
+    expect(policy.minimumRole("columns.create")).toBe("MEMBER");
+    expect(policy.minimumRole("columns.edit")).toBe("MEMBER");
+    expect(policy.minimumRole("columns.delete")).toBe("ADMIN");
+  });
 });
 
 describe("capabilitiesFor", () => {
@@ -57,6 +63,8 @@ describe("capabilitiesFor", () => {
       "boards.view",
       "boards.create",
       "boards.edit",
+      "columns.create",
+      "columns.edit",
     ]);
   });
 
