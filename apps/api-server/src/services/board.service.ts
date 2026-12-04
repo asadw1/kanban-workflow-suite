@@ -25,6 +25,7 @@ import {
 import { AppError } from "@/errors/app-error";
 import type { CapabilityPolicy } from "@/security/capability-policy";
 import type { OrderingService } from "@/services/ordering/ordering.service";
+import { toBoardDto, type BoardRow } from "@/services/mappers";
 import { toPage } from "@/services/page";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
@@ -52,15 +53,6 @@ export interface BoardServiceDeps {
  * empty id, so the collision check excludes nothing, which is exactly right for an insert.
  */
 const NEW_ITEM_ID = "";
-
-/** A board row as stored. */
-interface BoardRow {
-  id: string;
-  workspaceId: string;
-  title: string;
-  position: string;
-  updatedAt: Date;
-}
 
 /** Board use cases for one workspace at a time. */
 export class BoardService {
@@ -316,15 +308,4 @@ export class BoardService {
       );
     }
   }
-}
-
-/** Maps a stored board to its DTO. */
-function toBoardDto(board: BoardRow): BoardDto {
-  return {
-    id: board.id,
-    workspaceId: board.workspaceId,
-    title: board.title,
-    position: board.position,
-    updatedAt: board.updatedAt.toISOString(),
-  };
 }

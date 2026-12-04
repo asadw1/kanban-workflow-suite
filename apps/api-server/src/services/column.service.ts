@@ -28,6 +28,7 @@ import {
 import { AppError } from "@/errors/app-error";
 import type { CapabilityPolicy } from "@/security/capability-policy";
 import type { OrderingService } from "@/services/ordering/ordering.service";
+import { toColumnDto, type ColumnRow } from "@/services/mappers";
 import { toPage } from "@/services/page";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
@@ -56,15 +57,6 @@ interface ColumnReader {
  * empty id, so the collision check excludes nothing, which is exactly right for an insert.
  */
 const NEW_ITEM_ID = "";
-
-/** A column row as stored. */
-interface ColumnRow {
-  id: string;
-  boardId: string;
-  title: string;
-  position: string;
-  updatedAt: Date;
-}
 
 /** Column use cases for one board at a time. */
 export class ColumnService {
@@ -350,15 +342,4 @@ export class ColumnService {
       );
     }
   }
-}
-
-/** Maps a stored column to its DTO. */
-function toColumnDto(column: ColumnRow): ColumnDto {
-  return {
-    id: column.id,
-    boardId: column.boardId,
-    title: column.title,
-    position: column.position,
-    updatedAt: column.updatedAt.toISOString(),
-  };
 }

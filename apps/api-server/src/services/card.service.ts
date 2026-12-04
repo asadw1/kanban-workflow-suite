@@ -33,6 +33,7 @@ import {
 import { AppError } from "@/errors/app-error";
 import type { CapabilityPolicy } from "@/security/capability-policy";
 import type { OrderingService } from "@/services/ordering/ordering.service";
+import { toCardDto, type CardRow } from "@/services/mappers";
 import { toPage } from "@/services/page";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
@@ -55,20 +56,6 @@ export interface CardServiceDeps {
  * empty id, so the collision check excludes nothing, which is exactly right for an insert.
  */
 const NEW_ITEM_ID = "";
-
-/** A card row as stored. */
-interface CardRow {
-  id: string;
-  columnId: string;
-  title: string;
-  description: string | null;
-  position: string;
-  priority: Priority;
-  dueDate: Date | null;
-  assigneeId: string | null;
-  creatorId: string;
-  updatedAt: Date;
-}
 
 /** A card row plus the board its column sits on, needed to validate moves. */
 interface OwnedCard extends CardRow {
@@ -442,20 +429,4 @@ function toUpdateData(fields: Omit<UpdateCardRequest, "expectedUpdatedAt">): Upd
   }
   if (fields.assigneeId !== undefined) data.assigneeId = fields.assigneeId;
   return data;
-}
-
-/** Maps a stored card to its DTO. */
-function toCardDto(card: CardRow): CardDto {
-  return {
-    id: card.id,
-    columnId: card.columnId,
-    title: card.title,
-    description: card.description,
-    position: card.position,
-    priority: card.priority,
-    dueDate: card.dueDate ? card.dueDate.toISOString() : null,
-    assigneeId: card.assigneeId,
-    creatorId: card.creatorId,
-    updatedAt: card.updatedAt.toISOString(),
-  };
 }
