@@ -208,7 +208,7 @@ These apply to all items below and are part of each stage's definition of done:
   - [x] Columns: list, create (appended), rename, move (`PUT .../columns/:columnId/position`) and delete under `/workspaces/:workspaceId/boards/:boardId/columns`, with `columns.*` capabilities (delete needs ADMIN)
   - [x] Cards: list per column, get, create (appended), edit, move within or across columns of one board (`PUT /workspaces/:workspaceId/cards/:cardId/position`) and delete, with `cards.*` capabilities
 - [ ] Move endpoint that accepts only the moved item's new `position`
-- [ ] Paginated card queries and a board-load endpoint
+- [x] Paginated card queries and a board-load endpoint (`GET /workspaces/:workspaceId/boards/:boardId/view`: board, a page of columns and the first page of cards per column, every level bounded; further cards continue through the per-column cards endpoint)
 - [x] Optimistic concurrency check on card writes using `updatedAt` (compare-and-set; 409 `STALE_CARD`; moves bump `updatedAt` too)
 - [ ] Audit entries written in the same transaction as each mutation
 

@@ -52,6 +52,7 @@ describe("authentication", () => {
     { method: "GET", url: base },
     { method: "POST", url: base },
     { method: "GET", url: `${base}/b1` },
+    { method: "GET", url: `${base}/b1/view` },
     { method: "PATCH", url: `${base}/b1` },
     { method: "PUT", url: `${base}/b1/position` },
     { method: "DELETE", url: `${base}/b1` },
@@ -326,5 +327,54 @@ describe("PATCH board: partial and malformed bodies", () => {
     });
     expect(malformed.statusCode).toBe(400);
     expect(boards.rename).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /workspaces/:workspaceId/boards/:boardId/view", () => {
+  it("loads the board with the token user and defaulted page sizes", async () => {
+    const boards = await build();
+    const res = await app.inject({ method: "GET", url: `${base}/b1/view`, headers: authed });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ board: { id: "b1" }, columns: { items: [] } });
+    expect(boards.load).toHaveBeenCalledWith("user_1", "w1", "b1", {
+      columnLimit: 50,
+      cardLimit: 50,
+    });
+  });
+
+  it("passes validated limits and the columns cursor through", async () => {
+    const boards = await build();
+    await app.inject({
+      method: "GET",
+      url: `${base}/b1/view?columnLimit=5&cardLimit=20&columnCursor=c9`,
+      headers: authed,
+    });
+    expect(boards.load).toHaveBeenCalledWith("user_1", "w1", "b1", {
+      columnLimit: 5,
+      cardLimit: 20,
+      columnCursor: "c9",
+    });
+  });
+
+  it.each(["columnLimit=0", "columnLimit=101", "cardLimit=0", "cardLimit=1000", "cardLimit=x"])(
+    "rejects ?%s with 400 before reaching the service",
+    async (query) => {
+      const boards = await build();
+      const res = await app.inject({
+        method: "GET",
+        url: `${base}/b1/view?${query}`,
+        headers: authed,
+      });
+      expect(res.statusCode).toBe(400);
+      expect(boards.load).not.toHaveBeenCalled();
+    },
+  );
+
+  it("renders a missing board as 404", async () => {
+    const boards = await build();
+    boards.load.mockRejectedValue(new AppError(404, "BOARD_NOT_FOUND", "Board not found."));
+    const res = await app.inject({ method: "GET", url: `${base}/nope/view`, headers: authed });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().code).toBe("BOARD_NOT_FOUND");
   });
 });

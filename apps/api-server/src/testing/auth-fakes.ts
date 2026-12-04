@@ -3,7 +3,7 @@
  * @description Test doubles for the auth collaborators of the app factory. Shared by app and
  * controller tests so each does not re-declare them. Excluded from coverage (test support).
  */
-import type { BoardDto, CardDto, ColumnDto, WorkspaceDto } from "shared-types";
+import type { BoardDto, BoardViewDto, CardDto, ColumnDto, WorkspaceDto } from "shared-types";
 import { vi } from "vitest";
 import type { AuthUseCases } from "@/controllers/auth.controller";
 import type { BoardUseCases } from "@/controllers/board.controller";
@@ -95,6 +95,10 @@ export function createFakeBoards() {
   return {
     list: vi.fn<BoardUseCases["list"]>(async () => ({ items: [board], nextCursor: null })),
     get: vi.fn<BoardUseCases["get"]>(async () => board),
+    load: vi.fn<BoardUseCases["load"]>(async (): Promise<BoardViewDto> => ({
+      board,
+      columns: { items: [], nextCursor: null },
+    })),
     create: vi.fn<BoardUseCases["create"]>(async () => board),
     rename: vi.fn<BoardUseCases["rename"]>(async () => board),
     move: vi.fn<BoardUseCases["move"]>(async () => board),

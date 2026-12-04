@@ -16,6 +16,8 @@ import {
   rankAfter,
   rankInitial,
   type BoardDto,
+  type BoardViewDto,
+  type BoardViewQuery,
   type CreateBoardRequest,
   type MoveBoardRequest,
   type Page,
@@ -25,12 +27,12 @@ import {
 import { AppError } from "@/errors/app-error";
 import type { CapabilityPolicy } from "@/security/capability-policy";
 import type { OrderingService } from "@/services/ordering/ordering.service";
-import { toBoardDto, type BoardRow } from "@/services/mappers";
+import { toBoardDto, toCardDto, toColumnDto, type BoardRow } from "@/services/mappers";
 import { toPage } from "@/services/page";
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
 /** Subset of Prisma the service needs. */
-export type BoardPrisma = Pick<PrismaClient, "board" | "$transaction">;
+export type BoardPrisma = Pick<PrismaClient, "board" | "column" | "$transaction">;
 
 /** Read access shared by the plain client and a transaction client. */
 interface BoardReader {
@@ -94,6 +96,51 @@ export class BoardService {
   async get(userId: string, workspaceId: string, boardId: string): Promise<BoardDto> {
     await this.requireCapability(userId, workspaceId, "boards.view");
     return toBoardDto(await this.findOwned(this.deps.prisma, workspaceId, boardId));
+  }
+
+  /**
+   * Loads a board screen in one call: the board, a page of its columns in display order, and the
+   * first page of cards of each of those columns.
+   *
+   * Every level is bounded (`columnLimit`, `cardLimit`, both capped by the contract), so cost does
+   * not grow with board size. A column with more cards than `cardLimit` reports a
+   * `cards.nextCursor` that continues through the per-column cards endpoint. The reads are not
+   * one snapshot: a change landing between them is picked up by the real-time layer, and the
+   * client reconciles by `updatedAt`.
+   *
+   * @param userId - Authenticated caller.
+   * @param workspaceId - Workspace the board must belong to.
+   * @param boardId - Board to load.
+   * @param query - Validated page sizes and the columns cursor.
+   * @returns The board with its columns and their cards.
+   * @throws AppError 404 `WORKSPACE_NOT_FOUND` for non-members, 404 `BOARD_NOT_FOUND`.
+   */
+  async load(
+    userId: string,
+    workspaceId: string,
+    boardId: string,
+    query: BoardViewQuery,
+  ): Promise<BoardViewDto> {
+    await this.requireCapability(userId, workspaceId, "boards.view");
+    const board = await this.findOwned(this.deps.prisma, workspaceId, boardId);
+    const rows = await this.deps.prisma.column.findMany({
+      // Scoped by the board just proven to belong to the workspace.
+      where: { boardId: board.id },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      take: query.columnLimit + 1,
+      ...(query.columnCursor && { cursor: { id: query.columnCursor }, skip: 1 }),
+      // `take` inside an include is applied per column, so one huge column cannot starve the rest.
+      include: {
+        cards: { orderBy: [{ position: "asc" }, { id: "asc" }], take: query.cardLimit + 1 },
+      },
+    });
+    return {
+      board: toBoardDto(board),
+      columns: toPage(rows, query.columnLimit, (column) => ({
+        ...toColumnDto(column),
+        cards: toPage(column.cards, query.cardLimit, toCardDto),
+      })),
+    };
   }
 
   /**

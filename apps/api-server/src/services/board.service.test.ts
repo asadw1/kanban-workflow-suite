@@ -50,6 +50,7 @@ function setup(role: Role | "outsider" = "OWNER") {
       findUniqueOrThrow: vi.fn(),
       delete: vi.fn(),
     },
+    column: { findMany: vi.fn() },
     activityLog: { create: vi.fn(async () => ({})) },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(db)),
   };
@@ -385,5 +386,125 @@ describe("remove", () => {
     const { service, db } = setup("MEMBER");
     await expectAppError(service.remove("u1", "w1", "b1"), 403, "FORBIDDEN");
     expect(db.board.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("load", () => {
+  const query = { columnLimit: 2, cardLimit: 2 };
+  const columnRow = (id: string, position: string, cardCount: number) => ({
+    id,
+    boardId: "b1",
+    title: id,
+    position,
+    updatedAt: NOW,
+    cards: Array.from({ length: cardCount }, (_, i) => ({
+      id: `${id}-k${i + 1}`,
+      columnId: id,
+      title: `card ${i + 1}`,
+      description: null,
+      position: `p${i + 1}`,
+      priority: "MEDIUM" as const,
+      dueDate: null,
+      assigneeId: null,
+      creatorId: "u1",
+      updatedAt: NOW,
+    })),
+  });
+
+  it("returns the board with its columns and each column's cards in one call", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(row());
+    db.column.findMany.mockResolvedValue([columnRow("c1", "a", 2), columnRow("c2", "b", 0)]);
+
+    const view = await service.load("u1", "w1", "b1", query);
+
+    expect(view.board).toEqual(dto());
+    expect(view.columns.items.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(view.columns.items[0]?.cards.items.map((k) => k.id)).toEqual(["c1-k1", "c1-k2"]);
+    expect(view.columns.items[1]?.cards).toEqual({ items: [], nextCursor: null });
+    expect(view.columns.nextCursor).toBeNull();
+    // Wire shape only: no leaked relation fields.
+    expect(Object.keys(view.columns.items[0] ?? {}).sort()).toEqual(
+      ["boardId", "cards", "id", "position", "title", "updatedAt"].sort(),
+    );
+    expect(db.board.findFirst).toHaveBeenCalledTimes(1);
+    expect(db.column.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds both levels with a look-ahead row, in display order", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(row());
+    db.column.findMany.mockResolvedValue([]);
+
+    await service.load("u1", "w1", "b1", query);
+
+    expect(db.column.findMany).toHaveBeenCalledWith({
+      where: { boardId: "b1" },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      take: 3,
+      include: { cards: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 3 } },
+    });
+  });
+
+  it("reports a cards cursor for a column with more cards than the limit, and drops the look-ahead card", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(row());
+    db.column.findMany.mockResolvedValue([columnRow("c1", "a", 3)]);
+
+    const view = await service.load("u1", "w1", "b1", query);
+
+    const cards = view.columns.items[0]?.cards;
+    expect(cards?.items.map((k) => k.id)).toEqual(["c1-k1", "c1-k2"]);
+    expect(cards?.nextCursor).toBe("c1-k2");
+  });
+
+  it("reports a columns cursor when more columns exist and drops the look-ahead column", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(row());
+    db.column.findMany.mockResolvedValue([
+      columnRow("c1", "a", 0),
+      columnRow("c2", "b", 0),
+      columnRow("c3", "c", 5),
+    ]);
+
+    const view = await service.load("u1", "w1", "b1", query);
+
+    expect(view.columns.items.map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(view.columns.nextCursor).toBe("c2");
+  });
+
+  it("continues after the columns cursor", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(row());
+    db.column.findMany.mockResolvedValue([]);
+    await service.load("u1", "w1", "b1", { ...query, columnCursor: "c2" });
+    expect(db.column.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ cursor: { id: "c2" }, skip: 1 }),
+    );
+  });
+
+  it("returns an empty board without error", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(row());
+    db.column.findMany.mockResolvedValue([]);
+    const view = await service.load("u1", "w1", "b1", query);
+    expect(view.columns).toEqual({ items: [], nextCursor: null });
+  });
+
+  it("rejects another tenant's board before reading any column", async () => {
+    const { service, db } = setup("VIEWER");
+    db.board.findFirst.mockResolvedValue(null);
+    await expectAppError(service.load("u1", "w1", "foreign", query), 404, "BOARD_NOT_FOUND");
+    expect(db.board.findFirst).toHaveBeenCalledWith({
+      where: { id: "foreign", workspaceId: "w1" },
+    });
+    expect(db.column.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-members without touching the tables", async () => {
+    const { service, db } = setup("outsider");
+    await expectAppError(service.load("u1", "w1", "b1", query), 404, "WORKSPACE_NOT_FOUND");
+    expect(db.board.findFirst).not.toHaveBeenCalled();
+    expect(db.column.findMany).not.toHaveBeenCalled();
   });
 });

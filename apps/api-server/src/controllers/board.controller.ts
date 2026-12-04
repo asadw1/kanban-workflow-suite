@@ -8,6 +8,7 @@
 import type { FastifyInstance, preHandlerAsyncHookHandler } from "fastify";
 import { z } from "zod";
 import {
+  BoardViewQuerySchema,
   CreateBoardRequestSchema,
   MoveBoardRequestSchema,
   PaginationQuerySchema,
@@ -19,7 +20,7 @@ import type { BoardService } from "@/services/board.service";
 /** The slice of {@link BoardService} the controller depends on (Interface Segregation). */
 export type BoardUseCases = Pick<
   BoardService,
-  "list" | "get" | "create" | "rename" | "move" | "remove"
+  "list" | "get" | "load" | "create" | "rename" | "move" | "remove"
 >;
 
 /** Collaborators for {@link registerBoardRoutes}. */
@@ -35,7 +36,8 @@ const BoardParams = z.object({ workspaceId: IdSchema, boardId: IdSchema });
 /**
  * Registers board routes under `/workspaces/:workspaceId/boards`:
  * `GET` and `POST` on the collection, `GET`, `PATCH` (rename) and `DELETE` on
- * `/:boardId`, and `PUT /:boardId/position` for reordering.
+ * `/:boardId`, `GET /:boardId/view` to load a board with its columns and cards, and
+ * `PUT /:boardId/position` for reordering.
  *
  * @param app - Fastify instance.
  * @param options - Service and authentication hook.
@@ -66,6 +68,12 @@ export function registerBoardRoutes(app: FastifyInstance, options: BoardRouteOpt
     scope.get("/workspaces/:workspaceId/boards/:boardId", async (request) => {
       const { workspaceId, boardId } = BoardParams.parse(request.params);
       return boards.get(requireAuth(request).userId, workspaceId, boardId);
+    });
+
+    scope.get("/workspaces/:workspaceId/boards/:boardId/view", async (request) => {
+      const { workspaceId, boardId } = BoardParams.parse(request.params);
+      const query = BoardViewQuerySchema.parse(request.query);
+      return boards.load(requireAuth(request).userId, workspaceId, boardId, query);
     });
 
     scope.patch("/workspaces/:workspaceId/boards/:boardId", async (request) => {
