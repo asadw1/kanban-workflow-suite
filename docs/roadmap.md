@@ -212,6 +212,15 @@ These apply to all items below and are part of each stage's definition of done:
 - [x] Optimistic concurrency check on card writes using `updatedAt` (compare-and-set; 409 `STALE_CARD`; moves bump `updatedAt` too)
 - [ ] Audit entries written in the same transaction as each mutation
 
+### Resilience and multi-tab behaviour (requirements for the Kanban UI and Stage 3)
+
+- [x] API client: per-attempt timeout, damaged or truncated bodies and gateway errors mapped to `ApiError`, simulated with fake timers
+- [x] Server: stale rename of a board, column or card refused with 409 (two-tab, simultaneous, replayed and deleted-in-other-tab cases run against Postgres)
+- [ ] Optimistic drag-and-drop: rollback and error toast when the move request times out, drops or answers 409/404, and no duplicate when a timed-out create is retried
+- [ ] Two tabs, same browser: an edit made in one tab appears in the other without reload (Stage 3 Socket.io); a stale tab recovers from `STALE_*` by reloading the item
+- [ ] Reconnect: after the socket drops and returns, missed changes are fetched, not lost
+- [ ] Playwright E2E with two browser contexts for the scenarios above
+
 ### Kanban UI
 
 - [ ] Board list and board page (Server Component initial fetch)
