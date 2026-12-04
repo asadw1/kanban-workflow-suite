@@ -197,6 +197,8 @@ Runs Socket.io alongside or separate from the API process **(open)**. It authent
 
 Workers consume BullMQ queues for automation evaluation, webhook delivery, and notification email. They are stateless and horizontally scalable. See [section 6.2](#62-automation-execution).
 
+**Implemented so far:** the worker runs as its own process (`apps/api-server/src/worker.ts`, `pnpm --filter api-server dev:worker`) and consumes one queue, `ordering-rebalance`. When a Lexorank move finds its gap exhausted, the API enqueues a rebalance of that list instead of doing the work in the request. Jobs are deduplicated per list by a deterministic job ID, retried up to 5 times with exponential backoff, and re-validated with Zod on dequeue (a malformed payload fails at once). Finished and failed jobs are removed, because BullMQ ignores an add whose job ID still exists, so a retained failed job would block every later rebalance of that list; failures are logged. The dead-letter queue described below is therefore still to be built.
+
 ### 5.5 Shared contracts (`packages/shared-types`)
 
 Holds DTOs, Zod schemas, and WebSocket payload definitions. Types are inferred from Zod schemas (`z.infer`) so runtime validation and static types cannot drift. Both client and server validate against the same schemas.

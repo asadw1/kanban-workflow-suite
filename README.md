@@ -215,7 +215,7 @@ Because that password is public, the seed only runs against a database on your o
 
 ### 5. Start Development Servers
 
-Run the frontend and the Node.js API server concurrently (the queue worker arrives with the automation stage):
+Run the frontend, the Node.js API server and the queue worker concurrently (the worker currently handles background Lexorank rebalances; automation and webhook queues arrive with later stages):
 
 ```bash
 pnpm dev
@@ -225,12 +225,15 @@ The applications will be accessible at:
 
 - **Next.js Frontend:** `http://localhost:3000`
 - **Node.js API:** `http://localhost:4000`
+- **Queue worker:** no port; it logs to the terminal and needs the same `.env` (database and Redis URLs)
 
 ---
 
 ## Development Roadmap
 
 The build is planned as a completed foundation stage plus six weekly stages, from data architecture and authentication through accessibility, performance, and deployment. The stage-by-stage checklists, dependencies, and exit criteria are in the [Development Roadmap](docs/roadmap.md).
+
+**Current status:** Stage 1 (authentication, workspaces, members, app shell) is complete. Stage 2 is in progress: the board, column and card API (with Lexorank ordering, optimistic concurrency, audit logging, a bounded board-load endpoint and a BullMQ rebalance worker) is done, and the web app has the board data layer, optimistic move hooks and the board list page. The board page with drag-and-drop, the table view and real-time sync (Stage 3) are next.
 
 ---
 

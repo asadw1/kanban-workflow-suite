@@ -203,14 +203,14 @@ These apply to all items below and are part of each stage's definition of done:
 
 ### API
 
-- [ ] CRUD endpoints for boards, columns, and cards, all workspace-scoped
+- [x] CRUD endpoints for boards, columns, and cards, all workspace-scoped
   - [x] Boards: list, get, create (appended at the end), rename, move (`PUT .../position`) and delete, with `boards.*` capabilities (delete needs ADMIN)
   - [x] Columns: list, create (appended), rename, move (`PUT .../columns/:columnId/position`) and delete under `/workspaces/:workspaceId/boards/:boardId/columns`, with `columns.*` capabilities (delete needs ADMIN)
   - [x] Cards: list per column, get, create (appended), edit, move within or across columns of one board (`PUT /workspaces/:workspaceId/cards/:cardId/position`) and delete, with `cards.*` capabilities
-- [ ] Move endpoint that accepts only the moved item's new `position`
+- [x] Move endpoint that accepts only the moved item's new `position` (`PUT .../position` on boards, columns and cards)
 - [x] Paginated card queries and a board-load endpoint (`GET /workspaces/:workspaceId/boards/:boardId/view`: board, a page of columns and the first page of cards per column, every level bounded; further cards continue through the per-column cards endpoint)
 - [x] Optimistic concurrency check on card writes using `updatedAt` (compare-and-set; 409 `STALE_CARD`; moves bump `updatedAt` too)
-- [ ] Audit entries written in the same transaction as each mutation
+- [x] Audit entries written in the same transaction as each mutation
 
 ### Resilience and multi-tab behaviour (requirements for the Kanban UI and Stage 3)
 
@@ -225,11 +225,15 @@ These apply to all items below and are part of each stage's definition of done:
 ### Kanban UI
 
 - [ ] Board list and board page (Server Component initial fetch)
+  - [x] Web data layer: `BoardApi`, `ColumnApi`, `CardApi`, board query keys, `useBoards`, `useBoardView`, `useCreateBoard`, create-column and create-card hooks
+  - [x] Board list page (`/{slug}/boards`): loading, empty, error and paged states, create dialog gated by `boards.create`, "View boards" palette command. Client-fetched with TanStack Query, so the Server Component initial fetch is still open
+  - [ ] Board page (`/{slug}/boards/{id}`) rendering the bounded board view
 - [ ] Column and card components in `components/kanban/`
 - [ ] Column reordering with `@dnd-kit/sortable`
 - [ ] Card reordering within a column
 - [ ] Card movement across columns
 - [ ] Optimistic updates with snapshot and rollback via `setQueryData`
+  - [x] `useMoveCard` and `useMoveColumn` edit the cached view through pure helpers (`board-view-cache.ts`), send only the new rank, adopt the server's stored rank and restore the snapshot then refetch on failure. Not yet wired to a screen
 - [ ] Error toast on rollback
 - [ ] Create, rename, and delete flows for boards, columns, and cards
 
