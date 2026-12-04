@@ -12,6 +12,9 @@ import { ServicesContext } from "@/shared/hooks/use-services";
 import type { AppServices } from "@/shared/services/create-app-services";
 import { AuthApi } from "@/shared/services/auth-api";
 import { createQueryClient } from "@/shared/services/create-query-client";
+import { BoardApi } from "@/shared/services/board-api";
+import { CardApi } from "@/shared/services/card-api";
+import { ColumnApi } from "@/shared/services/column-api";
 import { MemberApi } from "@/shared/services/member-api";
 import { WorkspaceApi } from "@/shared/services/workspace-api";
 import type { AppNavigator } from "@/shared/services/navigator.types";
@@ -44,6 +47,9 @@ export function createFakeServices(overrides: Partial<AppServices> = {}): AppSer
     auth: new AuthApi({ authHttp, http }),
     workspaces: new WorkspaceApi(http),
     members: new MemberApi(http),
+    boards: new BoardApi(http),
+    columns: new ColumnApi(http),
+    cards: new CardApi(http),
     notifier: { success: () => undefined, info: () => undefined, error: () => undefined },
     ...overrides,
   };

@@ -92,6 +92,9 @@ describe("createAppServices", () => {
     expect(new Headers(loginCall?.[1]?.headers).get("authorization")).toBeNull();
     expect(new Headers(listCall?.[1]?.headers).get("authorization")).toBe("Bearer tok-login");
     expect(services.members).toBeDefined();
+    expect(services.boards).toBeDefined();
+    expect(services.columns).toBeDefined();
+    expect(services.cards).toBeDefined();
   });
 
   it("uses the browser coordinator and global fetch by default", () => {

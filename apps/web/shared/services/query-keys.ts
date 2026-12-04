@@ -4,7 +4,7 @@
  * so invalidation targets (`queryKeys.workspaces.all`) and cache reads/writes cannot drift
  * apart. Keys are hierarchical: invalidating a parent key invalidates everything beneath it.
  */
-import type { PaginationQuery } from "shared-types";
+import type { BoardViewQuery, PaginationQuery } from "shared-types";
 
 /** Central query-key factory. */
 export const queryKeys = {
@@ -23,5 +23,19 @@ export const queryKeys = {
       ["workspaces", workspaceId, "members", query] as const,
     /** Prefix of every members query of one workspace, for invalidation after a change. */
     allMembers: (workspaceId: string) => ["workspaces", workspaceId, "members"] as const,
+  },
+  boards: {
+    /** Everything about one workspace's boards; invalidate to refetch lists and views. */
+    all: (workspaceId: string) => ["boards", workspaceId] as const,
+    /** Prefix of every board list page of a workspace. */
+    lists: (workspaceId: string) => ["boards", workspaceId, "list"] as const,
+    list: (workspaceId: string, query: PaginationQuery) =>
+      ["boards", workspaceId, "list", query] as const,
+    /** One board with its columns and first cards; the cache the Kanban screen edits. */
+    view: (workspaceId: string, boardId: string, query: BoardViewQuery) =>
+      ["boards", workspaceId, "view", boardId, query] as const,
+    /** Prefix of every view query of one board, whatever its page sizes. */
+    views: (workspaceId: string, boardId: string) =>
+      ["boards", workspaceId, "view", boardId] as const,
   },
 } as const;

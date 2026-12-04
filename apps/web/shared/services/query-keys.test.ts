@@ -37,3 +37,30 @@ describe("queryKeys", () => {
     expect(queryKeys.workspaces.members("w1", page).slice(0, prefix.length)).toEqual(prefix);
   });
 });
+
+describe("board keys", () => {
+  const view = { columnLimit: 50, cardLimit: 50 };
+
+  it("scopes every board key to its workspace", () => {
+    expect(queryKeys.boards.all("w1")).toEqual(["boards", "w1"]);
+    expect(queryKeys.boards.all("w1")).not.toEqual(queryKeys.boards.all("w2"));
+  });
+
+  it("nests lists and views under the workspace root so one call invalidates both", () => {
+    const root = queryKeys.boards.all("w1");
+    for (const key of [
+      queryKeys.boards.lists("w1"),
+      queryKeys.boards.list("w1", page),
+      queryKeys.boards.views("w1", "b1"),
+      queryKeys.boards.view("w1", "b1", view),
+    ]) {
+      expect(key.slice(0, root.length)).toEqual(root);
+    }
+  });
+
+  it("nests a view under its board's views prefix, and not under another board's", () => {
+    const prefix = queryKeys.boards.views("w1", "b1");
+    expect(queryKeys.boards.view("w1", "b1", view).slice(0, prefix.length)).toEqual(prefix);
+    expect(queryKeys.boards.view("w1", "b2", view).slice(0, prefix.length)).not.toEqual(prefix);
+  });
+});

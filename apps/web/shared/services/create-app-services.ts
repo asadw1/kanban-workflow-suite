@@ -6,7 +6,10 @@
  */
 import { AuthResponseSchema } from "shared-types";
 import { AuthApi } from "@/shared/services/auth-api";
+import { BoardApi } from "@/shared/services/board-api";
 import { BrowserCrossTabCoordinator } from "@/shared/services/browser-cross-tab-coordinator";
+import { CardApi } from "@/shared/services/card-api";
+import { ColumnApi } from "@/shared/services/column-api";
 import type { CrossTabCoordinator } from "@/shared/services/cross-tab-coordinator.types";
 import { FetchHttpClient } from "@/shared/services/fetch-http-client";
 import type { HttpClient } from "@/shared/services/http-client.types";
@@ -32,6 +35,12 @@ export interface AppServices {
   workspaces: WorkspaceApi;
   /** Workspace membership endpoints. */
   members: MemberApi;
+  /** Board endpoints, including the bounded board view. */
+  boards: BoardApi;
+  /** Column endpoints. */
+  columns: ColumnApi;
+  /** Card endpoints. */
+  cards: CardApi;
   /** User notifications (toasts); components use it through `useNotifier`. */
   notifier: Notifier;
 }
@@ -86,6 +95,9 @@ export function createAppServices(config: AppServicesConfig): AppServices {
     auth: new AuthApi({ authHttp, http }),
     workspaces: new WorkspaceApi(http),
     members: new MemberApi(http),
+    boards: new BoardApi(http),
+    columns: new ColumnApi(http),
+    cards: new CardApi(http),
     notifier: new SonnerNotifier(),
   };
 }
