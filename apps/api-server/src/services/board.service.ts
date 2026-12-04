@@ -152,9 +152,10 @@ export class BoardService {
    * @param userId - Authenticated caller; needs `boards.edit`.
    * @param workspaceId - Workspace the board must belong to.
    * @param boardId - Board to rename.
-   * @param input - Validated new title.
-   * @returns The updated board.
-   * @throws AppError 403, 404 `WORKSPACE_NOT_FOUND`, 404 `BOARD_NOT_FOUND`.
+   * @param input - Validated new title plus the `updatedAt` the editor last saw.
+   * @returns The updated board, whose new `updatedAt` is the next concurrency token.
+   * @throws AppError 403, 404 `WORKSPACE_NOT_FOUND`, 404 `BOARD_NOT_FOUND`, 409 `STALE_BOARD`
+   * when the board changed since the editor loaded it.
    * @sideEffects Updates the title and writes an audit row atomically.
    */
   async rename(
@@ -166,10 +167,22 @@ export class BoardService {
     await this.requireCapability(userId, workspaceId, "boards.edit");
     return this.deps.prisma.$transaction(async (tx) => {
       const current = await this.findOwned(tx, workspaceId, boardId);
-      const updated = await tx.board.update({
-        where: { id: current.id },
+      // Compare-and-set in one statement: a concurrent writer (for example the same board open
+      // in another tab) that commits first changes `updatedAt`, so this matches no row instead
+      // of silently overwriting their change.
+      const { count } = await tx.board.updateMany({
+        where: { id: current.id, updatedAt: new Date(input.expectedUpdatedAt) },
         data: { title: input.title },
       });
+      if (count === 0) {
+        throw new AppError(
+          409,
+          "STALE_BOARD",
+          "This board was changed by someone else. Reload it and try again.",
+          { currentUpdatedAt: current.updatedAt.toISOString() },
+        );
+      }
+      const updated = await tx.board.findUniqueOrThrow({ where: { id: current.id } });
       await tx.activityLog.create({
         data: {
           action: "board:rename",

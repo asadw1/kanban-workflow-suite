@@ -39,6 +39,7 @@ async function build() {
   return boards;
 }
 
+const stamp = "2026-12-03T10:00:00.000Z";
 const authed = { authorization: "Bearer valid" };
 const base = "/workspaces/w1/boards";
 
@@ -159,10 +160,49 @@ describe("PATCH /workspaces/:workspaceId/boards/:boardId", () => {
       method: "PATCH",
       url: `${base}/b1`,
       headers: authed,
-      payload: { title: "Renamed" },
+      payload: { expectedUpdatedAt: stamp, title: "Renamed" },
     });
     expect(res.statusCode).toBe(200);
-    expect(boards.rename).toHaveBeenCalledWith("user_1", "w1", "b1", { title: "Renamed" });
+    expect(boards.rename).toHaveBeenCalledWith("user_1", "w1", "b1", {
+      expectedUpdatedAt: stamp,
+      title: "Renamed",
+    });
+  });
+
+  it.each([
+    { title: "New" },
+    { expectedUpdatedAt: "later", title: "New" },
+    { expectedUpdatedAt: stamp },
+  ])("rejects the body %j without a valid concurrency token and title", async (payload) => {
+    const boards = await build();
+    const res = await app.inject({
+      method: "PATCH",
+      url: `${base}/b1`,
+      headers: authed,
+      payload,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(boards.rename).not.toHaveBeenCalled();
+  });
+
+  it("renders a stale rename as 409 carrying the current token", async () => {
+    const boards = await build();
+    boards.rename.mockRejectedValue(
+      new AppError(409, "STALE_BOARD", "Changed by someone else.", {
+        currentUpdatedAt: stamp,
+      }),
+    );
+    const res = await app.inject({
+      method: "PATCH",
+      url: `${base}/b1`,
+      headers: authed,
+      payload: { expectedUpdatedAt: stamp, title: "Mine" },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      code: "STALE_BOARD",
+      details: { currentUpdatedAt: stamp },
+    });
   });
 
   it("rejects a missing title with 400", async () => {
@@ -244,10 +284,19 @@ describe("PATCH board: partial and malformed bodies", () => {
       method: "PATCH",
       url: `${base}/b1`,
       headers: authed,
-      payload: { title: "T", position: "m", workspaceId: "w2", id: "other" },
+      payload: {
+        expectedUpdatedAt: stamp,
+        title: "T",
+        position: "m",
+        workspaceId: "w2",
+        id: "other",
+      },
     });
     expect(res.statusCode).toBe(200);
-    expect(boards.rename).toHaveBeenCalledWith("user_1", "w1", "b1", { title: "T" });
+    expect(boards.rename).toHaveBeenCalledWith("user_1", "w1", "b1", {
+      expectedUpdatedAt: stamp,
+      title: "T",
+    });
   });
 
   it.each([{ title: null }, { title: 123 }, { title: ["a"] }, null])(

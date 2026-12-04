@@ -39,6 +39,7 @@ async function build() {
   return columns;
 }
 
+const stamp = "2026-12-03T10:00:00.000Z";
 const authed = { authorization: "Bearer valid" };
 const base = "/workspaces/w1/boards/b1/columns";
 
@@ -141,10 +142,49 @@ describe("PATCH column", () => {
       method: "PATCH",
       url: `${base}/c1`,
       headers: authed,
-      payload: { title: "Renamed" },
+      payload: { expectedUpdatedAt: stamp, title: "Renamed" },
     });
     expect(res.statusCode).toBe(200);
-    expect(columns.rename).toHaveBeenCalledWith("user_1", "w1", "b1", "c1", { title: "Renamed" });
+    expect(columns.rename).toHaveBeenCalledWith("user_1", "w1", "b1", "c1", {
+      expectedUpdatedAt: stamp,
+      title: "Renamed",
+    });
+  });
+
+  it.each([
+    { title: "New" },
+    { expectedUpdatedAt: "later", title: "New" },
+    { expectedUpdatedAt: stamp },
+  ])("rejects the body %j without a valid concurrency token and title", async (payload) => {
+    const columns = await build();
+    const res = await app.inject({
+      method: "PATCH",
+      url: `${base}/c1`,
+      headers: authed,
+      payload,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(columns.rename).not.toHaveBeenCalled();
+  });
+
+  it("renders a stale rename as 409 carrying the current token", async () => {
+    const columns = await build();
+    columns.rename.mockRejectedValue(
+      new AppError(409, "STALE_COLUMN", "Changed by someone else.", {
+        currentUpdatedAt: stamp,
+      }),
+    );
+    const res = await app.inject({
+      method: "PATCH",
+      url: `${base}/c1`,
+      headers: authed,
+      payload: { expectedUpdatedAt: stamp, title: "Mine" },
+    });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      code: "STALE_COLUMN",
+      details: { currentUpdatedAt: stamp },
+    });
   });
 
   it("rejects a missing title with 400", async () => {

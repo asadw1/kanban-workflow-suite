@@ -156,9 +156,10 @@ export class ColumnService {
    * @param workspaceId - Workspace the column must belong to.
    * @param boardId - Board the column must belong to.
    * @param columnId - Column to rename.
-   * @param input - Validated new title.
-   * @returns The updated column.
-   * @throws AppError 403, 404 `WORKSPACE_NOT_FOUND`, 404 `COLUMN_NOT_FOUND`.
+   * @param input - Validated new title plus the `updatedAt` the editor last saw.
+   * @returns The updated column, whose new `updatedAt` is the next concurrency token.
+   * @throws AppError 403, 404 `WORKSPACE_NOT_FOUND`, 404 `COLUMN_NOT_FOUND`, 409 `STALE_COLUMN`
+   * when the column changed since the editor loaded it.
    * @sideEffects Updates the title and writes an audit row atomically.
    */
   async rename(
@@ -171,10 +172,22 @@ export class ColumnService {
     await this.requireCapability(userId, workspaceId, "columns.edit");
     return this.deps.prisma.$transaction(async (tx) => {
       const current = await this.findOwned(tx, workspaceId, boardId, columnId);
-      const updated = await tx.column.update({
-        where: { id: current.id },
+      // Compare-and-set in one statement: a concurrent writer (for example the same board open
+      // in another tab) that commits first changes `updatedAt`, so this matches no row instead
+      // of silently overwriting their change.
+      const { count } = await tx.column.updateMany({
+        where: { id: current.id, updatedAt: new Date(input.expectedUpdatedAt) },
         data: { title: input.title },
       });
+      if (count === 0) {
+        throw new AppError(
+          409,
+          "STALE_COLUMN",
+          "This column was changed by someone else. Reload it and try again.",
+          { currentUpdatedAt: current.updatedAt.toISOString() },
+        );
+      }
+      const updated = await tx.column.findUniqueOrThrow({ where: { id: current.id } });
       await tx.activityLog.create({
         data: {
           action: "column:rename",

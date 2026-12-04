@@ -38,6 +38,8 @@ export type CreateColumnRequest = z.infer<typeof CreateColumnRequestSchema>;
 
 /** Request body for renaming a column. */
 export const RenameColumnRequestSchema = z.object({
+  /** The `updatedAt` of the column as the editor last saw it (the concurrency token). */
+  expectedUpdatedAt: z.string().datetime(),
   title: ColumnTitleSchema,
 });
 

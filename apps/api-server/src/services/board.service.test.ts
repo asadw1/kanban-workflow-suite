@@ -13,9 +13,12 @@ import { BoardService, type BoardOrdering, type BoardPrisma } from "@/services/b
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
 const NOW = new Date("2026-12-03T10:00:00.000Z");
+const LATER = new Date("2026-12-03T11:00:00.000Z");
 
 /** A stored board row; override what a test cares about. */
-function row(overrides: Partial<Record<"id" | "title" | "position", string>> = {}) {
+function row(
+  overrides: Partial<Record<"id" | "title" | "position", string>> & { updatedAt?: Date } = {},
+) {
   return {
     id: "b1",
     workspaceId: "w1",
@@ -43,6 +46,8 @@ function setup(role: Role | "outsider" = "OWNER") {
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+      findUniqueOrThrow: vi.fn(),
       delete: vi.fn(),
     },
     activityLog: { create: vi.fn(async () => ({})) },
@@ -222,16 +227,25 @@ describe("create", () => {
   });
 });
 
+const STAMP = NOW.toISOString();
+
 describe("rename", () => {
-  it("updates the title and audits the change in one transaction", async () => {
+  it("compare-and-sets on the expected updatedAt and audits the change in one transaction", async () => {
     const { service, db } = setup("MEMBER");
     db.board.findFirst.mockResolvedValue(row({ title: "Old" }));
-    db.board.update.mockResolvedValue(row({ title: "New" }));
+    db.board.findUniqueOrThrow.mockResolvedValue(row({ title: "New", updatedAt: LATER }));
 
-    const result = await service.rename("u1", "w1", "b1", { title: "New" });
+    const result = await service.rename("u1", "w1", "b1", {
+      expectedUpdatedAt: STAMP,
+      title: "New",
+    });
 
+    expect(db.board.updateMany).toHaveBeenCalledWith({
+      where: { id: "b1", updatedAt: NOW },
+      data: { title: "New" },
+    });
     expect(result.title).toBe("New");
-    expect(db.board.update).toHaveBeenCalledWith({ where: { id: "b1" }, data: { title: "New" } });
+    expect(result.updatedAt).toBe(LATER.toISOString());
     expect(db.activityLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         action: "board:rename",
@@ -240,22 +254,47 @@ describe("rename", () => {
     });
   });
 
-  it("rejects another tenant's board without writing", async () => {
+  it("answers 409 STALE_BOARD with the current token when it changed meanwhile, writing no audit row", async () => {
+    const { service, db } = setup("MEMBER");
+    db.board.findFirst.mockResolvedValue(row({ updatedAt: LATER }));
+    db.board.updateMany.mockResolvedValue({ count: 0 });
+
+    const error = await service
+      .rename("u1", "w1", "b1", { expectedUpdatedAt: STAMP, title: "New" })
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({
+      statusCode: 409,
+      code: "STALE_BOARD",
+      details: { currentUpdatedAt: LATER.toISOString() },
+    });
+    expect(db.activityLog.create).not.toHaveBeenCalled();
+    expect(db.board.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("rejects another tenant's board before comparing tokens", async () => {
     const { service, db } = setup("MEMBER");
     db.board.findFirst.mockResolvedValue(null);
     await expectAppError(
-      service.rename("u1", "w1", "foreign", { title: "X" }),
+      service.rename("u1", "w1", "foreign", { expectedUpdatedAt: STAMP, title: "X" }),
       404,
       "BOARD_NOT_FOUND",
     );
-    expect(db.board.update).not.toHaveBeenCalled();
+    expect(db.board.findFirst).toHaveBeenCalledWith({
+      where: { id: "foreign", workspaceId: "w1" },
+    });
+    expect(db.board.updateMany).not.toHaveBeenCalled();
     expect(db.activityLog.create).not.toHaveBeenCalled();
   });
 
   it("denies viewers", async () => {
     const { service, db } = setup("VIEWER");
-    await expectAppError(service.rename("u1", "w1", "b1", { title: "X" }), 403, "FORBIDDEN");
-    expect(db.board.update).not.toHaveBeenCalled();
+    await expectAppError(
+      service.rename("u1", "w1", "b1", { expectedUpdatedAt: STAMP, title: "X" }),
+      403,
+      "FORBIDDEN",
+    );
+    expect(db.board.updateMany).not.toHaveBeenCalled();
   });
 });
 

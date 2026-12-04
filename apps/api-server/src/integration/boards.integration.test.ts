@@ -258,7 +258,7 @@ describe.skipIf(!databaseUrl)("Boards (real PostgreSQL)", () => {
       method: "PATCH",
       url: `${boardsUrl()}/${board.id}`,
       headers: bearer(accounts.MEMBER),
-      payload: { title: "renamed" },
+      payload: { expectedUpdatedAt: board.updatedAt, title: "renamed" },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().title).toBe("renamed");
@@ -266,6 +266,119 @@ describe.skipIf(!databaseUrl)("Boards (real PostgreSQL)", () => {
       where: { workspaceId, action: "board:rename", entityId: board.id },
     });
     expect(audit?.details).toEqual({ from: "to-rename", to: "renamed" });
+  });
+
+  describe("two tabs of the same user editing one board", () => {
+    /** Two independent "tabs": same account, each holding its own copy of the board. */
+    const rename = (id: string, token: string, title: string) =>
+      app.inject({
+        method: "PATCH",
+        url: `${boardsUrl()}/${id}`,
+        headers: bearer(accounts.OWNER),
+        payload: { expectedUpdatedAt: token, title },
+      });
+    const read = async (id: string) =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `${boardsUrl()}/${id}`,
+          headers: bearer(accounts.OWNER),
+        })
+      ).json() as BoardDto;
+
+    it("refuses the stale tab, keeps the first tab's change, and lets the stale tab recover by reloading", async () => {
+      const original = await createBoard("shared");
+      const tabA = await rename(original.id, original.updatedAt, "from-tab-a");
+      expect(tabA.statusCode).toBe(200);
+
+      const tabB = await rename(original.id, original.updatedAt, "from-tab-b");
+      expect(tabB.statusCode).toBe(409);
+      expect(tabB.json()).toMatchObject({
+        code: "STALE_BOARD",
+        details: { currentUpdatedAt: tabA.json().updatedAt },
+      });
+      expect((await read(original.id)).title).toBe("from-tab-a");
+
+      // Recovery path the UI follows: reload, then retry on the fresh token.
+      const fresh = await read(original.id);
+      const retried = await rename(original.id, fresh.updatedAt, "from-tab-b");
+      expect(retried.statusCode).toBe(200);
+      expect(retried.json().title).toBe("from-tab-b");
+    });
+
+    it("lets exactly one of two simultaneous renames win and audits only the winner", async () => {
+      const original = await createBoard("race");
+      const results = await Promise.all([
+        rename(original.id, original.updatedAt, "a"),
+        rename(original.id, original.updatedAt, "b"),
+      ]);
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(
+        await prisma.activityLog.count({
+          where: { workspaceId, action: "board:rename", entityId: original.id },
+        }),
+      ).toBe(1);
+    });
+
+    it("refuses a replayed request after a lost response instead of applying or auditing it twice", async () => {
+      const original = await createBoard("retry");
+      const first = await rename(original.id, original.updatedAt, "once");
+      expect(first.statusCode).toBe(200);
+      // The client never saw the 200 (dropped connection) and sends the identical request again.
+      const replay = await rename(original.id, original.updatedAt, "once");
+      expect(replay.statusCode).toBe(409);
+      expect(
+        await prisma.activityLog.count({
+          where: { workspaceId, action: "board:rename", entityId: original.id },
+        }),
+      ).toBe(1);
+    });
+
+    it("refuses a rename begun before the other tab reordered the board", async () => {
+      const original = await createBoard("reordered");
+      const moved = await app.inject({
+        method: "PUT",
+        url: `${boardsUrl()}/${original.id}/position`,
+        headers: bearer(accounts.OWNER),
+        payload: { position: `${original.position}8` },
+      });
+      expect(moved.statusCode).toBe(200);
+      expect((await rename(original.id, original.updatedAt, "late")).statusCode).toBe(409);
+    });
+
+    it("answers 404, not 500, when the other tab deleted the board first", async () => {
+      const original = await createBoard("vanishing");
+      const deleted = await app.inject({
+        method: "DELETE",
+        url: `${boardsUrl()}/${original.id}`,
+        headers: bearer(accounts.OWNER),
+      });
+      expect(deleted.statusCode).toBe(204);
+
+      const edit = await rename(original.id, original.updatedAt, "ghost");
+      expect(edit.statusCode).toBe(404);
+      expect(edit.json().code).toBe("BOARD_NOT_FOUND");
+      const move = await app.inject({
+        method: "PUT",
+        url: `${boardsUrl()}/${original.id}/position`,
+        headers: bearer(accounts.OWNER),
+        payload: { position: "m" },
+      });
+      expect(move.statusCode).toBe(404);
+      const again = await app.inject({
+        method: "DELETE",
+        url: `${boardsUrl()}/${original.id}`,
+        headers: bearer(accounts.OWNER),
+      });
+      expect(again.statusCode).toBe(404);
+    });
+
+    it("lets two tabs append concurrently without losing or duplicating a board", async () => {
+      const before = await prisma.board.count({ where: { workspaceId } });
+      const results = await Promise.all([createBoard("tab-a-new"), createBoard("tab-b-new")]);
+      expect(new Set(results.map((b) => b.id)).size).toBe(2);
+      expect(await prisma.board.count({ where: { workspaceId } })).toBe(before + 2);
+    });
   });
 
   it("enforces the role x action matrix", async () => {
@@ -287,10 +400,12 @@ describe.skipIf(!databaseUrl)("Boards (real PostgreSQL)", () => {
       expect(await status("POST", boardsUrl(), { title: `by-${role}` }), `${role} create`).toBe(
         create,
       );
-      expect(
-        await status("PATCH", `${boardsUrl()}/${target.id}`, { title: "matrix" }),
-        `${role} edit`,
-      ).toBe(edit);
+      // After the first role edited, the token is stale; a 409 still proves authorization passed.
+      const editStatus = await status("PATCH", `${boardsUrl()}/${target.id}`, {
+        expectedUpdatedAt: target.updatedAt,
+        title: "matrix",
+      });
+      expect(edit === 200 ? [200, 409] : [edit], `${role} edit`).toContain(editStatus);
       // Only refusals are asserted here: an allowed delete would remove the shared target, and
       // the admin delete is covered by its own test below.
       if (remove === 403) {
@@ -336,7 +451,11 @@ describe.skipIf(!databaseUrl)("Boards (real PostgreSQL)", () => {
       const as = bearer(accounts.OWNER);
       const attempts = [
         { method: "GET", url: `${boardsUrl()}/${foreign.id}` },
-        { method: "PATCH", url: `${boardsUrl()}/${foreign.id}`, payload: { title: "stolen" } },
+        {
+          method: "PATCH",
+          url: `${boardsUrl()}/${foreign.id}`,
+          payload: { expectedUpdatedAt: foreign.updatedAt, title: "stolen" },
+        },
         { method: "PUT", url: `${boardsUrl()}/${foreign.id}/position`, payload: { position: "m" } },
         { method: "DELETE", url: `${boardsUrl()}/${foreign.id}` },
       ] as const;

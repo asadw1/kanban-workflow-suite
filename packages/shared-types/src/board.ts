@@ -39,6 +39,8 @@ export type CreateBoardRequest = z.infer<typeof CreateBoardRequestSchema>;
 
 /** Request body for `PATCH /workspaces/:workspaceId/boards/:boardId` (rename). */
 export const RenameBoardRequestSchema = z.object({
+  /** The `updatedAt` of the board as the editor last saw it (the concurrency token). */
+  expectedUpdatedAt: z.string().datetime(),
   title: BoardTitleSchema,
 });
 

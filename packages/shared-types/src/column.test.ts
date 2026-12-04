@@ -12,6 +12,8 @@ import {
   rankInitial,
 } from "./index";
 
+const stamp = "2026-12-03T10:00:00.000Z";
+
 const column = {
   id: "c1",
   boardId: "b1",
@@ -21,20 +23,32 @@ const column = {
 };
 
 describe("column titles", () => {
-  it.each([
-    ["create", CreateColumnRequestSchema],
-    ["rename", RenameColumnRequestSchema],
-  ])("trims the title on %s", (_name, schema) => {
-    expect(schema.parse({ title: "  Doing " })).toEqual({ title: "Doing" });
+  it("trims the title on create and rename", () => {
+    expect(CreateColumnRequestSchema.parse({ title: "  Doing " })).toEqual({
+      title: "Doing",
+    });
+    expect(
+      RenameColumnRequestSchema.parse({ expectedUpdatedAt: stamp, title: "  Doing " }),
+    ).toEqual({ expectedUpdatedAt: stamp, title: "Doing" });
   });
 
-  it.each([
-    ["create", CreateColumnRequestSchema],
-    ["rename", RenameColumnRequestSchema],
-  ])("rejects blank and oversized titles on %s", (_name, schema) => {
-    expect(schema.safeParse({ title: "  " }).success).toBe(false);
-    expect(schema.safeParse({ title: "x".repeat(101) }).success).toBe(false);
-    expect(schema.safeParse({ title: "x".repeat(100) }).success).toBe(true);
+  it("rejects blank and oversized titles on create and rename", () => {
+    const rename = (title: string) =>
+      RenameColumnRequestSchema.safeParse({ expectedUpdatedAt: stamp, title }).success;
+    const create = (title: string) => CreateColumnRequestSchema.safeParse({ title }).success;
+    for (const check of [rename, create]) {
+      expect(check("   ")).toBe(false);
+      expect(check("x".repeat(101))).toBe(false);
+      expect(check("x".repeat(100))).toBe(true);
+    }
+  });
+
+  it("requires a valid concurrency token on rename but not on create", () => {
+    expect(RenameColumnRequestSchema.safeParse({ title: "T" }).success).toBe(false);
+    expect(
+      RenameColumnRequestSchema.safeParse({ expectedUpdatedAt: "later", title: "T" }).success,
+    ).toBe(false);
+    expect(CreateColumnRequestSchema.safeParse({ title: "T" }).success).toBe(true);
   });
 
   it("does not accept a client-chosen position on create", () => {
@@ -68,13 +82,14 @@ describe("ColumnDtoSchema", () => {
 describe("column edit bodies: partial and malformed input", () => {
   it("ignores fields the client may not set, so rename cannot change position or ownership", () => {
     const parsed = RenameColumnRequestSchema.parse({
+      expectedUpdatedAt: stamp,
       title: "T",
       position: "m",
       id: "other",
       workspaceId: "w2",
       boardId: "b2",
     });
-    expect(parsed).toEqual({ title: "T" });
+    expect(parsed).toEqual({ expectedUpdatedAt: stamp, title: "T" });
   });
 
   it("ignores a smuggled title on a move", () => {
@@ -89,7 +104,9 @@ describe("column edit bodies: partial and malformed input", () => {
     ["an object", { title: { value: "a" } }],
     ["a missing title", {}],
   ])("rejects %s as the title on rename and create", (_label, body) => {
-    expect(RenameColumnRequestSchema.safeParse(body).success).toBe(false);
+    expect(RenameColumnRequestSchema.safeParse({ expectedUpdatedAt: stamp, ...body }).success).toBe(
+      false,
+    );
     expect(CreateColumnRequestSchema.safeParse(body).success).toBe(false);
   });
 
@@ -99,8 +116,11 @@ describe("column edit bodies: partial and malformed input", () => {
   });
 
   it("counts length after trimming, so padding cannot push a valid title over the limit", () => {
-    expect(RenameColumnRequestSchema.safeParse({ title: ` ${"x".repeat(100)} ` }).success).toBe(
-      true,
-    );
+    expect(
+      RenameColumnRequestSchema.safeParse({
+        expectedUpdatedAt: stamp,
+        title: ` ${"x".repeat(100)} `,
+      }).success,
+    ).toBe(true);
   });
 });

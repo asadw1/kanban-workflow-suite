@@ -288,7 +288,7 @@ describe.skipIf(!databaseUrl)("Columns (real PostgreSQL)", () => {
       method: "PATCH",
       url: `${columnsUrl()}/${column.id}`,
       headers: bearer(accounts.MEMBER),
-      payload: { title: "renamed" },
+      payload: { expectedUpdatedAt: column.updatedAt, title: "renamed" },
     });
     expect(res.statusCode).toBe(200);
     expect(res.json().title).toBe("renamed");
@@ -296,6 +296,117 @@ describe.skipIf(!databaseUrl)("Columns (real PostgreSQL)", () => {
       where: { workspaceId, action: "column:rename", entityId: column.id },
     });
     expect(audit?.details).toEqual({ boardId, from: "to-rename", to: "renamed" });
+  });
+
+  describe("two tabs of the same user editing one column", () => {
+    /** Two independent "tabs": same account, each holding its own copy of the column. */
+    const rename = (id: string, token: string, title: string) =>
+      app.inject({
+        method: "PATCH",
+        url: `${columnsUrl()}/${id}`,
+        headers: bearer(accounts.OWNER),
+        payload: { expectedUpdatedAt: token, title },
+      });
+    const read = async (id: string) =>
+      (
+        (
+          await app.inject({
+            method: "GET",
+            url: columnsUrl(),
+            headers: bearer(accounts.OWNER),
+          })
+        ).json().items as ColumnDto[]
+      ).find((c) => c.id === id);
+
+    it("refuses the stale tab, keeps the first tab's change, and lets the stale tab recover by reloading", async () => {
+      const original = await createColumn("shared");
+      const tabA = await rename(original.id, original.updatedAt, "from-tab-a");
+      expect(tabA.statusCode).toBe(200);
+
+      const tabB = await rename(original.id, original.updatedAt, "from-tab-b");
+      expect(tabB.statusCode).toBe(409);
+      expect(tabB.json()).toMatchObject({
+        code: "STALE_COLUMN",
+        details: { currentUpdatedAt: tabA.json().updatedAt },
+      });
+      const fresh = await read(original.id);
+      expect(fresh?.title).toBe("from-tab-a");
+
+      const retried = await rename(original.id, fresh?.updatedAt ?? "", "from-tab-b");
+      expect(retried.statusCode).toBe(200);
+      expect(retried.json().title).toBe("from-tab-b");
+    });
+
+    it("lets exactly one of two simultaneous renames win and audits only the winner", async () => {
+      const original = await createColumn("race");
+      const results = await Promise.all([
+        rename(original.id, original.updatedAt, "a"),
+        rename(original.id, original.updatedAt, "b"),
+      ]);
+      expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+      expect(
+        await prisma.activityLog.count({
+          where: { workspaceId, action: "column:rename", entityId: original.id },
+        }),
+      ).toBe(1);
+    });
+
+    it("refuses a replayed request after a lost response instead of applying or auditing it twice", async () => {
+      const original = await createColumn("retry");
+      expect((await rename(original.id, original.updatedAt, "once")).statusCode).toBe(200);
+      expect((await rename(original.id, original.updatedAt, "once")).statusCode).toBe(409);
+      expect(
+        await prisma.activityLog.count({
+          where: { workspaceId, action: "column:rename", entityId: original.id },
+        }),
+      ).toBe(1);
+    });
+
+    it("refuses a rename begun before the other tab reordered the column", async () => {
+      const original = await createColumn("reordered");
+      const moved = await app.inject({
+        method: "PUT",
+        url: `${columnsUrl()}/${original.id}/position`,
+        headers: bearer(accounts.OWNER),
+        payload: { position: `${original.position}8` },
+      });
+      expect(moved.statusCode).toBe(200);
+      expect((await rename(original.id, original.updatedAt, "late")).statusCode).toBe(409);
+    });
+
+    it("answers 404, not 500, when the other tab deleted the column (or its board) first", async () => {
+      const original = await createColumn("vanishing");
+      const deleted = await app.inject({
+        method: "DELETE",
+        url: `${columnsUrl()}/${original.id}`,
+        headers: bearer(accounts.OWNER),
+      });
+      expect(deleted.statusCode).toBe(204);
+      const edit = await rename(original.id, original.updatedAt, "ghost");
+      expect(edit.statusCode).toBe(404);
+      expect(edit.json().code).toBe("COLUMN_NOT_FOUND");
+
+      // The whole board disappears in the other tab: the column routes under it must also 404.
+      const doomedBoard = await app.inject({
+        method: "POST",
+        url: `/workspaces/${workspaceId}/boards`,
+        headers: bearer(accounts.OWNER),
+        payload: { title: "doomed-board" },
+      });
+      const doomedId = doomedBoard.json().id as string;
+      await app.inject({
+        method: "DELETE",
+        url: `/workspaces/${workspaceId}/boards/${doomedId}`,
+        headers: bearer(accounts.OWNER),
+      });
+      const list = await app.inject({
+        method: "GET",
+        url: columnsUrl(doomedId),
+        headers: bearer(accounts.OWNER),
+      });
+      expect(list.statusCode).toBe(404);
+      expect(list.json().code).toBe("BOARD_NOT_FOUND");
+    });
   });
 
   it("enforces the role x action matrix", async () => {
@@ -318,10 +429,12 @@ describe.skipIf(!databaseUrl)("Columns (real PostgreSQL)", () => {
       expect(await status("POST", columnsUrl(), { title: `by-${role}` }), `${role} create`).toBe(
         create,
       );
-      expect(
-        await status("PATCH", `${columnsUrl()}/${target.id}`, { title: "matrix" }),
-        `${role} edit`,
-      ).toBe(edit);
+      // After the first role edited, the token is stale; a 409 still proves authorization passed.
+      const editStatus = await status("PATCH", `${columnsUrl()}/${target.id}`, {
+        expectedUpdatedAt: target.updatedAt,
+        title: "matrix",
+      });
+      expect(edit === 200 ? [200, 409] : [edit], `${role} edit`).toContain(editStatus);
       if (remove === 403) {
         expect(await status("DELETE", `${columnsUrl()}/${target.id}`), `${role} delete`).toBe(403);
       }
@@ -398,7 +511,11 @@ describe.skipIf(!databaseUrl)("Columns (real PostgreSQL)", () => {
       ];
       for (const url of urls) {
         for (const attempt of [
-          { method: "PATCH", url, payload: { title: "stolen" } },
+          {
+            method: "PATCH",
+            url,
+            payload: { expectedUpdatedAt: new Date().toISOString(), title: "stolen" },
+          },
           { method: "PUT", url: `${url}/position`, payload: { position: "m" } },
           { method: "DELETE", url },
         ] as const) {

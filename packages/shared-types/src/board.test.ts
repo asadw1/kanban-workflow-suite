@@ -12,6 +12,8 @@ import {
   rankInitial,
 } from "./index";
 
+const stamp = "2026-12-03T10:00:00.000Z";
+
 const board = {
   id: "b1",
   workspaceId: "w1",
@@ -21,20 +23,32 @@ const board = {
 };
 
 describe("board titles", () => {
-  it.each([
-    ["create", CreateBoardRequestSchema],
-    ["rename", RenameBoardRequestSchema],
-  ])("trims the title on %s", (_name, schema) => {
-    expect(schema.parse({ title: "  Sprint 1 " })).toEqual({ title: "Sprint 1" });
+  it("trims the title on create and rename", () => {
+    expect(CreateBoardRequestSchema.parse({ title: "  Sprint 1 " })).toEqual({
+      title: "Sprint 1",
+    });
+    expect(
+      RenameBoardRequestSchema.parse({ expectedUpdatedAt: stamp, title: "  Sprint 1 " }),
+    ).toEqual({ expectedUpdatedAt: stamp, title: "Sprint 1" });
   });
 
-  it.each([
-    ["create", CreateBoardRequestSchema],
-    ["rename", RenameBoardRequestSchema],
-  ])("rejects blank and oversized titles on %s", (_name, schema) => {
-    expect(schema.safeParse({ title: "   " }).success).toBe(false);
-    expect(schema.safeParse({ title: "x".repeat(101) }).success).toBe(false);
-    expect(schema.safeParse({ title: "x".repeat(100) }).success).toBe(true);
+  it("rejects blank and oversized titles on create and rename", () => {
+    const rename = (title: string) =>
+      RenameBoardRequestSchema.safeParse({ expectedUpdatedAt: stamp, title }).success;
+    const create = (title: string) => CreateBoardRequestSchema.safeParse({ title }).success;
+    for (const check of [rename, create]) {
+      expect(check("   ")).toBe(false);
+      expect(check("x".repeat(101))).toBe(false);
+      expect(check("x".repeat(100))).toBe(true);
+    }
+  });
+
+  it("requires a valid concurrency token on rename but not on create", () => {
+    expect(RenameBoardRequestSchema.safeParse({ title: "T" }).success).toBe(false);
+    expect(
+      RenameBoardRequestSchema.safeParse({ expectedUpdatedAt: "later", title: "T" }).success,
+    ).toBe(false);
+    expect(CreateBoardRequestSchema.safeParse({ title: "T" }).success).toBe(true);
   });
 
   it("does not accept a client-chosen position on create", () => {
@@ -69,13 +83,14 @@ describe("BoardDtoSchema", () => {
 describe("board edit bodies: partial and malformed input", () => {
   it("ignores fields the client may not set, so rename cannot change position or ownership", () => {
     const parsed = RenameBoardRequestSchema.parse({
+      expectedUpdatedAt: stamp,
       title: "T",
       position: "m",
       id: "other",
       workspaceId: "w2",
       boardId: "b2",
     });
-    expect(parsed).toEqual({ title: "T" });
+    expect(parsed).toEqual({ expectedUpdatedAt: stamp, title: "T" });
   });
 
   it("ignores a smuggled title on a move", () => {
@@ -90,7 +105,9 @@ describe("board edit bodies: partial and malformed input", () => {
     ["an object", { title: { value: "a" } }],
     ["a missing title", {}],
   ])("rejects %s as the title on rename and create", (_label, body) => {
-    expect(RenameBoardRequestSchema.safeParse(body).success).toBe(false);
+    expect(RenameBoardRequestSchema.safeParse({ expectedUpdatedAt: stamp, ...body }).success).toBe(
+      false,
+    );
     expect(CreateBoardRequestSchema.safeParse(body).success).toBe(false);
   });
 
@@ -100,8 +117,11 @@ describe("board edit bodies: partial and malformed input", () => {
   });
 
   it("counts length after trimming, so padding cannot push a valid title over the limit", () => {
-    expect(RenameBoardRequestSchema.safeParse({ title: ` ${"x".repeat(100)} ` }).success).toBe(
-      true,
-    );
+    expect(
+      RenameBoardRequestSchema.safeParse({
+        expectedUpdatedAt: stamp,
+        title: ` ${"x".repeat(100)} `,
+      }).success,
+    ).toBe(true);
   });
 });

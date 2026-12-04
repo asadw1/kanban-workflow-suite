@@ -14,16 +14,13 @@ import { ColumnService, type ColumnOrdering, type ColumnPrisma } from "@/service
 import type { WorkspaceRoleGuard } from "@/services/workspace-access.service";
 
 const NOW = new Date("2026-12-03T10:00:00.000Z");
+const LATER = new Date("2026-12-03T11:00:00.000Z");
 
 /** A stored column row; override what a test cares about. */
-function row(overrides: Partial<Record<"id" | "title" | "position", string>> = {}) {
+function row(
+  overrides: Partial<Record<"id" | "title" | "position", string>> & { updatedAt?: Date } = {},
+) {
   return { id: "c1", boardId: "b1", title: "To do", position: "m", updatedAt: NOW, ...overrides };
-}
-
-/** The DTO a stored row must map to. */
-function dto(overrides: Partial<Record<"id" | "title" | "position", string>> = {}) {
-  const { updatedAt, ...rest } = row(overrides);
-  return { ...rest, updatedAt: updatedAt.toISOString() };
 }
 
 /** Builds a service whose guard behaves like the real one for `role`. */
@@ -35,6 +32,8 @@ function setup(role: Role | "outsider" = "OWNER") {
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(async () => ({ count: 1 })),
+      findUniqueOrThrow: vi.fn(),
       delete: vi.fn(),
     },
     activityLog: { create: vi.fn(async () => ({})) },
@@ -221,16 +220,25 @@ describe("create", () => {
   });
 });
 
+const STAMP = NOW.toISOString();
+
 describe("rename", () => {
-  it("updates the title and audits the change in one transaction", async () => {
+  it("compare-and-sets on the expected updatedAt and audits the change in one transaction", async () => {
     const { service, db } = setup("MEMBER");
     db.column.findFirst.mockResolvedValue(row({ title: "Old" }));
-    db.column.update.mockResolvedValue(row({ title: "New" }));
+    db.column.findUniqueOrThrow.mockResolvedValue(row({ title: "New", updatedAt: LATER }));
 
-    const result = await service.rename("u1", "w1", "b1", "c1", { title: "New" });
+    const result = await service.rename("u1", "w1", "b1", "c1", {
+      expectedUpdatedAt: STAMP,
+      title: "New",
+    });
 
-    expect(result).toEqual(dto({ title: "New" }));
-    expect(db.column.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { title: "New" } });
+    expect(db.column.updateMany).toHaveBeenCalledWith({
+      where: { id: "c1", updatedAt: NOW },
+      data: { title: "New" },
+    });
+    expect(result.title).toBe("New");
+    expect(result.updatedAt).toBe(LATER.toISOString());
     expect(db.activityLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         action: "column:rename",
@@ -239,25 +247,47 @@ describe("rename", () => {
     });
   });
 
-  it("scopes the lookup to the board and its workspace", async () => {
+  it("answers 409 STALE_COLUMN with the current token when it changed meanwhile, writing no audit row", async () => {
+    const { service, db } = setup("MEMBER");
+    db.column.findFirst.mockResolvedValue(row({ updatedAt: LATER }));
+    db.column.updateMany.mockResolvedValue({ count: 0 });
+
+    const error = await service
+      .rename("u1", "w1", "b1", "c1", { expectedUpdatedAt: STAMP, title: "New" })
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({
+      statusCode: 409,
+      code: "STALE_COLUMN",
+      details: { currentUpdatedAt: LATER.toISOString() },
+    });
+    expect(db.activityLog.create).not.toHaveBeenCalled();
+    expect(db.column.findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("rejects another tenant's column before comparing tokens", async () => {
     const { service, db } = setup("MEMBER");
     db.column.findFirst.mockResolvedValue(null);
     await expectAppError(
-      service.rename("u1", "w1", "b1", "foreign", { title: "X" }),
+      service.rename("u1", "w1", "b1", "foreign", { expectedUpdatedAt: STAMP, title: "X" }),
       404,
       "COLUMN_NOT_FOUND",
     );
     expect(db.column.findFirst).toHaveBeenCalledWith({
       where: { id: "foreign", boardId: "b1", board: { workspaceId: "w1" } },
     });
-    expect(db.column.update).not.toHaveBeenCalled();
+    expect(db.column.updateMany).not.toHaveBeenCalled();
     expect(db.activityLog.create).not.toHaveBeenCalled();
   });
 
   it("denies viewers", async () => {
     const { service, db } = setup("VIEWER");
-    await expectAppError(service.rename("u1", "w1", "b1", "c1", { title: "X" }), 403, "FORBIDDEN");
-    expect(db.column.update).not.toHaveBeenCalled();
+    await expectAppError(
+      service.rename("u1", "w1", "b1", "c1", { expectedUpdatedAt: STAMP, title: "X" }),
+      403,
+      "FORBIDDEN",
+    );
+    expect(db.column.updateMany).not.toHaveBeenCalled();
   });
 });
 
