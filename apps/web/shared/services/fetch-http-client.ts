@@ -7,8 +7,20 @@
  */
 import type { z } from "zod";
 import { ErrorResponseSchema } from "shared-types";
-import { ApiError, INVALID_RESPONSE_CODE, NETWORK_ERROR_CODE } from "@/shared/services/api-error";
+import {
+  ApiError,
+  INVALID_RESPONSE_CODE,
+  NETWORK_ERROR_CODE,
+  REQUEST_TIMEOUT_CODE,
+} from "@/shared/services/api-error";
 import type { HttpClient, HttpRequest } from "@/shared/services/http-client.types";
+
+/**
+ * Longest a single attempt (request plus reading the whole response body) may take. Without a
+ * limit a stalled connection leaves the UI spinning forever; with one it fails into the normal
+ * error and retry paths.
+ */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 
 /** Dependencies of {@link FetchHttpClient}. */
 export interface FetchHttpClientOptions {
@@ -23,6 +35,14 @@ export interface FetchHttpClientOptions {
   refreshAccessToken: () => Promise<string | null>;
   /** Injected for tests; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** Per-attempt time limit in milliseconds; defaults to {@link DEFAULT_REQUEST_TIMEOUT_MS}. */
+  timeoutMs?: number;
+}
+
+/** A response whose body has already been fully read, inside the attempt's time limit. */
+interface ReadResponse {
+  response: Response;
+  text: string;
 }
 
 /** Fetch-based API client. */
@@ -36,8 +56,20 @@ export class FetchHttpClient implements HttpClient {
 
   /** @inheritdoc */
   async request<S extends z.ZodTypeAny>(request: HttpRequest, schema: S): Promise<z.output<S>> {
-    const response = await this.execute(request);
-    const parsed = schema.safeParse(await response.json());
+    const { response, text } = await this.execute(request);
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // A 2xx whose body is not JSON (truncated by a dropped connection, or an HTML page from a
+      // captive portal or proxy) is a contract violation, not a crash.
+      throw new ApiError(
+        response.status,
+        INVALID_RESPONSE_CODE,
+        "The server response did not match the expected format.",
+      );
+    }
+    const parsed = schema.safeParse(body);
     if (!parsed.success) {
       // A contract violation is a bug in the API or the schema; fail loudly, never coerce.
       throw new ApiError(
@@ -60,14 +92,14 @@ export class FetchHttpClient implements HttpClient {
    *
    * @param request - Request to send.
    * @param canRetry - False on the retry itself, so a second 401 cannot loop.
-   * @returns The successful response.
+   * @returns The successful response with its body already read.
    * @throws ApiError for any failure.
    */
-  private async execute(request: HttpRequest, canRetry = true): Promise<Response> {
-    const response = await this.fetchOnce(request);
-    if (response.ok) return response;
+  private async execute(request: HttpRequest, canRetry = true): Promise<ReadResponse> {
+    const read = await this.fetchOnce(request);
+    if (read.response.ok) return read;
 
-    const error = await this.toApiError(response);
+    const error = this.toApiError(read);
     if (canRetry && error.code === "UNAUTHENTICATED") {
       const token = await this.options.refreshAccessToken();
       if (token) return this.execute(request, false);
@@ -75,23 +107,44 @@ export class FetchHttpClient implements HttpClient {
     throw error;
   }
 
-  /** Issues one HTTP call, mapping transport failures to {@link ApiError}. */
-  private async fetchOnce(request: HttpRequest): Promise<Response> {
+  /**
+   * Issues one HTTP call and reads its whole body inside a single time limit, mapping transport
+   * failures to {@link ApiError}. Reading the body here matters: a connection can drop after the
+   * headers arrive, and that must surface as a network error, not as a raw exception later.
+   *
+   * @throws ApiError `REQUEST_TIMEOUT` when the limit elapses, `NETWORK_ERROR` for any other
+   * transport failure.
+   */
+  private async fetchOnce(request: HttpRequest): Promise<ReadResponse> {
     const headers: Record<string, string> = { accept: "application/json" };
     const token = this.options.getAccessToken();
     if (token) headers.authorization = `Bearer ${token}`;
     if (request.body !== undefined) headers["content-type"] = "application/json";
 
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS);
+
     try {
-      return await this.fetchImpl(this.buildUrl(request), {
+      const response = await this.fetchImpl(this.buildUrl(request), {
         method: request.method,
         headers,
         body: request.body === undefined ? undefined : JSON.stringify(request.body),
         // The refresh cookie belongs to the API origin; without this it is never sent.
         credentials: "include",
+        signal: controller.signal,
       });
+      return { response, text: await response.text() };
     } catch {
+      if (timedOut) {
+        throw new ApiError(0, REQUEST_TIMEOUT_CODE, "The server took too long to respond.");
+      }
       throw new ApiError(0, NETWORK_ERROR_CODE, "Unable to reach the server.");
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -104,9 +157,9 @@ export class FetchHttpClient implements HttpClient {
   }
 
   /** Reads the standard error body; falls back to a generic error for non-contract bodies. */
-  private async toApiError(response: Response): Promise<ApiError> {
+  private toApiError({ response, text }: ReadResponse): ApiError {
     try {
-      const body = ErrorResponseSchema.parse(await response.json());
+      const body = ErrorResponseSchema.parse(JSON.parse(text));
       return new ApiError(response.status, body.code, body.message, body.details);
     } catch {
       // Proxies and crashes can return HTML or an empty body instead of the error contract.

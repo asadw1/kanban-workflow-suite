@@ -8,6 +8,13 @@
 /** Code used when the request never reached the API (offline, DNS, CORS, server down). */
 export const NETWORK_ERROR_CODE = "NETWORK_ERROR";
 
+/**
+ * Code used when the API did not answer within the client timeout (stalled or very slow network).
+ * Distinct from {@link NETWORK_ERROR_CODE} so the UI can say "taking too long" and offer a retry
+ * rather than "you are offline".
+ */
+export const REQUEST_TIMEOUT_CODE = "REQUEST_TIMEOUT";
+
 /** Code used when the API answered 2xx but the body did not match its shared Zod schema. */
 export const INVALID_RESPONSE_CODE = "INVALID_RESPONSE";
 
