@@ -220,6 +220,7 @@ These apply to all items below and are part of each stage's definition of done:
 - [ ] Two tabs, same browser: an edit made in one tab appears in the other without reload (Stage 3 Socket.io); a stale tab recovers from `STALE_*` by reloading the item
 - [ ] Reconnect: after the socket drops and returns, missed changes are fetched, not lost
 - [ ] Playwright E2E with two browser contexts for the scenarios above
+- [ ] Playwright accessibility pass in a real browser: tab order and visible focus on every screen, axe with the color-contrast rule on, 200% and 400% zoom reflow, 24px targets, and a keyboard alternative for drag-and-drop on the board
 
 ### Kanban UI
 
